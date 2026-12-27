@@ -2,7 +2,8 @@
 // no tools. It starts in an empty temporary folder, Claude Code runs with its
 // tools switched off, Codex with its shell, plugins and MCP servers off and in its
 // read-only sandbox, DeepSeek Harness with every
-// tool plugin disabled, and DeepSeek is a plain API call. Apply-Pilot itself does all reading, fetching and writing, so text in
+// tool plugin disabled, opencode with every tool off and denied, and the rest are
+// plain API calls. Apply-Pilot itself does all reading, fetching and writing, so text in
 // a job posting cannot make the worker change a file or send anything.
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,8 +51,13 @@ export function codexMcpOff(listed) {
 export function workerCommand(agent, outFile, model = '', mcpOff = []) {
   if (agent === 'claude') return ['-p', '--tools', '', '--strict-mcp-config', '--no-session-persistence', '--setting-sources', 'user', '--output-format', 'text', ...(model ? ['--model', model] : [])];
   if (agent === 'codex') return ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '--ephemeral', ...CODEX_OFF, ...mcpOff, ...(model ? ['-m', model] : []), '-o', outFile, '-'];
+  // The title keeps opencode from asking a second model to name the session.
+  if (agent === 'opencode') return ['run', '--pure', '--title', 'apply-pilot', ...(model ? ['-m', model] : [])];
   throw new Error(`${agent} does not run as a command-line worker`);
 }
+
+/** Laid over the user's own opencode settings for one run: no tool is offered to the model, and none may run. */
+export const OPENCODE_OFF = { permission: 'deny', tools: { '*': false }, share: 'disabled', autoupdate: false };
 
 /**
  * Patch for one dsh run: every tool plugin in its composed profile is disabled,
@@ -147,7 +153,7 @@ async function runCli(agent, text, timeoutMs, model) {
   const outFile = join(dir, 'answer.txt');
   let run;
   try {
-    run = agent === 'dsh' ? await prepareDsh(bin, dir, text) : { file: bin, args: workerCommand(agent, outFile, model, agent === 'codex' ? codexMcpOff(await listCodexMcp(bin, dir)) : []), env: envFor(bin), input: text };
+    run = agent === 'dsh' ? await prepareDsh(bin, dir, text) : { file: bin, args: workerCommand(agent, outFile, model, agent === 'codex' ? codexMcpOff(await listCodexMcp(bin, dir)) : []), env: { ...envFor(bin), ...(agent === 'opencode' ? { OPENCODE_CONFIG_CONTENT: JSON.stringify(OPENCODE_OFF) } : {}) }, input: text };
   } catch (e) { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); throw e; }
   const { file, args, env, input } = run;
   const child = startCli(file, args, { cwd: dir, env });

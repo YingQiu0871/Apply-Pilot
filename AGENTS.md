@@ -4,7 +4,7 @@ Read this before you act on someone's job search with this package. It applies t
 
 ## Ground rules (not optional)
 
-1. **Never submit or send on your own.** No email send, no "submit application" click, no LinkedIn message and no form submission without the user's explicit approval for that specific item. Show the recipient, subject, body and attachments first. Scheduling a send counts as sending.
+1. **Never submit or send on your own.** No email send, no "submit application" click, no LinkedIn message and no form submission without the user's explicit approval for that specific item. Show the recipient, subject, body and attachments first. Scheduling a send counts as sending. One exception exists: the daily report, which goes only to the address the user entered. Do not turn it on, change its address or send it unless the user asks.
 2. **Respect site access controls.** Use official APIs and public pages. Do not spoof app identities, reuse keys scraped from a site's front end, or work around bot protection; open such sites in the user's browser instead.
 3. **Never invent experience.** Strengths come only from `profile.candidate.facts`. Anything in `profile.writing.forbiddenClaims` may appear only as an honest gap ("I have not used X yet").
 4. **Log every action at once.** After each submit, send, follow-up, reply or rejection, run `apply-pilot status NUM STATUS --note "YYYY-MM-DD: what happened"` or `apply-pilot note NUM "..."`. The dashboard reads the tracker, so an action that isn't logged is invisible.
@@ -33,9 +33,15 @@ scan ──► triage ──► evaluate ──► (user decides) ──► tail
 | Track | `apply-pilot add`, `status`, `note` | statuses: Evaluated, SKIP, Discarded, Applied, Responded, Interview, Offer, Rejected |
 | Follow up | `apply-pilot followups` | rules in `profile.followUp`, so drafts only, sending needs approval |
 | Review | `apply-pilot ui` | http://localhost:4321 |
+| Run the day unattended | `apply-pilot daily`, `apply-pilot schedule HH:MM` | cloud results, scan, today's work, report; set the schedule only when the user asks, because it changes their system |
+| Report | `apply-pilot report` | what is new, closing, due and waiting; made without an AI |
 | Run the day | `apply-pilot today` | scans, evaluates and drafts through the chosen agent; results wait in `data/review.json` |
 | Prefill a form | `apply-pilot prefill NUM`, then `prefill NUM --next` for each further page | fills from the user's answers, dropdowns included, keeps fields that already have a value, and leaves the window open; the user closes any cookie banner, turns the pages and submits |
 | Decide | `apply-pilot review`, `review approve ID`, `review reject ID` | for a follow-up, approve means the user has already sent it; for a letter, approve saves its files under `output/letters/` |
+
+## Let the program do the fixed parts
+
+Do not repeat by hand what a command already does. Deduplication, exclusions, word match, deadlines, due follow-ups and the report come from fixed rules and cost no tokens. Your part is judgement: scoring a posting, writing a letter, sorting an unclear reply. If you support MCP, `apply-pilot mcp` gives you these as tools, and what you submit waits in the user's review list (see [docs/harnesses.md](docs/harnesses.md)).
 
 ## Writing letters and emails
 

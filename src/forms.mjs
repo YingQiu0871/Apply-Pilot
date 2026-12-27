@@ -18,7 +18,7 @@ import { askJson } from './worker.mjs';
 export const ANSWER_KEYS = [
   'firstName', 'lastName', 'email', 'phone', 'address', 'postalCode', 'city', 'country', 'nationality', 'dateOfBirth', 'gender',
   'linkedin', 'website', 'university', 'degree', 'fieldOfStudy', 'graduationDate', 'availableFrom', 'duration', 'salary', 'workAuthorization',
-  'needsVisa', 'drivingLicence', 'howDidYouHear', 'languages', 'coverLetter', 'cvFile', 'coverLetterFile', 'agreeToTerms',
+  'needsVisa', 'finalGrade', 'englishTest', 'orcid', 'referees', 'drivingLicence', 'howDidYouHear', 'languages', 'coverLetter', 'cvFile', 'coverLetterFile', 'agreeToTerms',
 ];
 const FILE_KEYS = ['cvFile', 'coverLetterFile'];
 const AUTOFILL = /auto-?fill|import|parse|pr[ée]-?rempl|automati/i;

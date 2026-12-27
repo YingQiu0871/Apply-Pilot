@@ -1,8 +1,8 @@
 # Apply-Pilot: installation guide for AI agents
 
-This file is written for an AI agent (Claude Code, Codex, opencode, DeepSeek or similar) that has been asked to install and set up Apply-Pilot for a user. Follow the steps in order. Each step has a check, so do not move on until it passes. Read [AGENTS.md](AGENTS.md) before you run anything against the user's real data. Its rules apply throughout.
+This file is written for an AI agent (Claude Code, Codex, opencode, DeepSeek or similar) that has been asked to install and set up Apply-Pilot for a user. Follow the steps in order and pass each check before moving on. Read [AGENTS.md](AGENTS.md) before you touch the user's data; its rules apply throughout.
 
-本文件写给受用户委托安装 Apply-Pilot 的 AI agent。请按顺序执行，每一步都有检查项，通过后再进行下一步。动用户真实数据之前，先读 [AGENTS.md](AGENTS.md)。
+本文件写给受用户委托安装 Apply-Pilot 的 AI agent。请按顺序执行，每一步通过检查后再继续。处理用户数据之前，先读 [AGENTS.md](AGENTS.md)。
 
 ## Facts to know first
 
@@ -12,8 +12,8 @@ This file is written for an AI agent (Claude Code, Codex, opencode, DeepSeek or 
 | Repository | `https://github.com/YingQiu0871/Apply-Pilot.git` |
 | CLI command | `apply-pilot` (lowercase) |
 | Runtime | Node.js 20 or later; npm |
-| Required dependency | `jszip` (installed by `npm install`) |
-| Optional dependencies | `playwright` (LinkedIn scan, `jd --browser`), `exceljs` (`export xlsx`) |
+| Required dependencies | installed by `npm install`; see `package.json` |
+| Optional dependencies | `playwright` (LinkedIn scan, `jd --browser`) |
 | Data folder | `APPLY_PILOT_HOME`, else the folder saved with `apply-pilot home PATH` or in the panel, else `./apply-data`; `apply-pilot home` shows which |
 | Secrets | `APPLY_PILOT_HOME/.env`, never `profile.json`, never the repository |
 | Panel | `http://127.0.0.1:4321`, local only |
@@ -26,7 +26,7 @@ Ask only what you cannot find out yourself:
 
 1. Where should the data folder live? Suggest `~/job-search` on macOS/Linux or `%USERPROFILE%\job-search` on Windows.
 2. Do they already have a tracker (Excel, CSV, Markdown, JSON, SQLite) to import? Get the path.
-3. Which agent do they want to pair the panel with: Claude Code, Codex, DeepSeek, DeepSeek Harness or an OpenAI-compatible API such as Ollama?
+3. Which AI do they want to pair the panel with: Claude Code, Codex, opencode, DeepSeek, DeepSeek Harness, the Claude API, an OpenAI-compatible API such as Ollama, or none (rules only)?
 4. Do they want a desktop icon?
 
 Do not ask for passwords. Do not ask for API keys in chat: the user pastes keys into `.env` themselves (step 5).
@@ -74,7 +74,7 @@ apply-pilot help         # prints the command list
 Optional, only if the user wants LinkedIn scanning or Excel export:
 
 ```bash
-npm install playwright exceljs
+npm install playwright
 npx playwright install chromium
 ```
 
@@ -109,12 +109,13 @@ apply-pilot home "$APPLY_PILOT_HOME"
 
 An environment variable also works and takes precedence. Tell the user before changing their shell profile or `setx`. In Claude Code you can set it in the project's `CLAUDE.md` or under `env` in `.claude/settings.json`. Run `apply-pilot home` with no argument to see which folder is active and why.
 
-**Check:** `apply-pilot doctor`. Every required line starts with `✓`. A `✗` next to `playwright` or `exceljs` only means the optional dependency is missing. `doctor` exits 0 either way, so read the output.
+**Check:** `apply-pilot doctor`. Every required line starts with `✓`. A `✗` next to `playwright` only means the optional dependency is missing. `doctor` exits 0 either way, so read the output.
 
 ## Step 4: fill in the profile
 
 The user can do this in the panel instead: the setup guide reads their CV file and asks for details and preferences. Otherwise edit `APPLY_PILOT_HOME/profile.json` with the user, not for them:
 
+- `focus`: ask whether they look for jobs and internships or for PhD positions, then run `apply-pilot focus job` or `apply-pilot focus phd` before editing the rubric.
 - `candidate.facts`: only experience the user confirms. Do not infer or embellish. Anything they have not done goes in `writing.forbiddenClaims`.
 - `scoring.dimensions` and `thresholds`: their priorities and weights.
 - `preferences`: `likes`, `dislikes`, `locations`; they need a scoring dimension with the id `preference`, which the panel's setup guide adds by itself.
@@ -156,7 +157,7 @@ Supported: `applications.md`, Markdown tables, `.xlsx`, CSV/TSV, JSON, SQLite `.
 ## Step 7: panel, desktop icon, agent
 
 ```bash
-apply-pilot agent claude --test   # or: codex, dsh, deepseek (put DEEPSEEK_API_KEY in .env first)
+apply-pilot agent claude --test   # or: codex, opencode, dsh, deepseek, anthropic (the last two need a key in .env)
 # local model: apply-pilot agent compatible --base-url http://localhost:11434/v1 --model NAME --test
 apply-pilot ui --open             # opens http://127.0.0.1:4321
 apply-pilot shortcut              # optional desktop launcher
@@ -174,14 +175,15 @@ Tell the user, briefly:
 
 - where the data folder is and that it stays private;
 - how to open the panel (icon or `apply-pilot ui --open`);
-- the mailbox is optional: the user sets it up on the Settings page with an app password; never type their password for them;
-- the panel opens on the Overview, which says what to do next;
-- the daily loop: press "Start today's work" on the Overview or the Today page (or run `apply-pilot today`), decide what comes back, apply, log;
+- the mailbox is optional: the user sets it up in Settings › Mailbox and sign-ins with an app password; never type their password for them;
+- the panel opens on the Today page, which lists what waits for a decision; everything to set up is under Settings;
+- the daily loop: press "Start today's work" on the Today page (or run `apply-pilot today`), decide what comes back, apply, log;
 - logging by hand: on the Applications page, "Add application" records a new one, and an opened application has a status and note box; from the command line use `apply-pilot add`, `status` and `note`;
 - prefill and banners: a cookie banner that covers the form blocks the dropdowns, and Apply-Pilot presses nothing under it; the user closes the banner in the browser window and presses "Fill the current page". Fields that already have a value are kept;
 - a form of several pages: after the first prefill the user turns the page in the browser window and presses "Fill the current page" on the Today page (or you run `apply-pilot prefill NUM --next`);
 - a posting the user found themselves: paste its link into "Evaluate specific postings" on the Today page (or run `apply-pilot today URL...`) instead of evaluating it yourself;
-- that nothing is ever sent or submitted without their approval.
+- Settings › Automation can run everything at a set time, email a daily report to the user's own address, and move the search to a private GitHub repository or a server. All three are off; the user turns them on;
+- Apply-Pilot does not write to employers or submit applications. Evaluations and drafts send the profile and the posting to the chosen AI (see PRIVACY.md).
 
 For Claude Code, also install the skill: copy `skills/apply-pilot/` to `~/.claude/skills/apply-pilot/`. See [docs/harnesses.md](docs/harnesses.md) for Codex and DeepSeek/opencode.
 
@@ -198,7 +200,7 @@ The data folder is untouched by updates. Check [CHANGELOG.md](CHANGELOG.md) for 
 
 ## Do not
 
-- Do not send email, submit applications or message anyone during setup.
+- Do not send email, submit applications or message anyone during setup. Do not set up the daily run, the report or a cloud repository unless the user asks for it.
 - Do not type the user's passwords or solve CAPTCHAs. The user signs in (`apply-pilot linkedin login` opens a browser for them).
 - Do not work around bot protection, spoof app identities or reuse keys found in a website's front end.
 - Do not copy personal data into the repository or any public place.

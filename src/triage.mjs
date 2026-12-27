@@ -1,5 +1,6 @@
 // Turn raw scan output into a short candidate list: keep offers, drop
 // job-seeker posts and excluded companies, and mark postings already tracked.
+import { wrongKind } from './focus.mjs';
 import { hardFilter } from './scoring.mjs';
 import { findDuplicates } from './tracker.mjs';
 
@@ -9,6 +10,7 @@ const OFFER_RE = /\b(offre|stage|internship|intern|stagiaire|master thesis|maste
 export function triage(scan, rows, profile) {
   const out = [];
   const seen = new Set();
+  const other = (title) => (wrongKind(title, profile.focus) ? [profile.focus === 'phd' ? 'not a PhD position' : 'a PhD position'] : []);
   const push = (kind, query, item) => {
     const key = item.url || item.text.slice(0, 160);
     if (seen.has(key)) return;
@@ -16,7 +18,7 @@ export function triage(scan, rows, profile) {
     if (kind === 'post' && (SEEKER_RE.test(item.text) || !OFFER_RE.test(item.text))) return;
     const firstLines = item.text.split(/ · | \| /);
     const candidate = { kind, query, url: item.url, company: firstLines[1] || '', role: firstLines[0] || '', text: item.text, people: item.people };
-    const filtered = hardFilter(profile, { company: candidate.company, text: item.text });
+    const filtered = [...hardFilter(profile, { company: candidate.company, text: item.text }), ...(kind === 'job' ? other(candidate.role) : [])];
     const dupes = findDuplicates(rows, candidate).map((r) => r.num);
     out.push({ ...candidate, filtered, tracked: dupes });
   };
@@ -27,7 +29,7 @@ export function triage(scan, rows, profile) {
       if (seen.has(key)) continue;
       seen.add(key);
       const candidate = { kind: 'portal', query: s.provider, url: s.url, company: s.company, role: s.title, text: `${s.title} ${s.location || ''}`, location: s.location, posted: s.posted };
-      out.push({ ...candidate, filtered: hardFilter(profile, { company: s.company, text: s.title }), tracked: findDuplicates(rows, candidate).map((r) => r.num) });
+      out.push({ ...candidate, filtered: [...hardFilter(profile, { company: s.company, text: s.title }), ...other(s.title || '')], tracked: findDuplicates(rows, candidate).map((r) => r.num) });
       continue;
     }
     for (const it of s.items) push('job', s.query, it);

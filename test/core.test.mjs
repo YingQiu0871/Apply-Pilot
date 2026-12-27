@@ -238,13 +238,17 @@ test('import reads CSV, JSON, Markdown, Excel and SQLite, maps columns and statu
   fs.writeFileSync(join(src, 'jobs.csv'), '﻿公司;岗位;状态;投递日期;链接;备注\nLab A;Stage formulation;已投递;2026/09/14;https://a.example/1;"via email; reply pending"\nLab B;Stage analytique;未录用;14/09/2026;;\n');
   fs.writeFileSync(join(src, 'more.json'), JSON.stringify({ applications: [{ Company: 'Lab C', Position: 'Internship CMC', Status: 'Interview', Link: 'https://c.example/9' }] }));
   fs.writeFileSync(join(src, 'notes.md'), '# Notes\n\n| Entreprise | Poste | Statut |\n|---|---|---|\n| Lab D | Stage galénique | refusé |\n');
-  const ExcelJS = (await import('exceljs')).default;
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Tracker');
-  ws.addRow(['Overview']);
-  ws.addRow(['Firma', 'Stelle', 'Status', 'Datum']);
-  ws.addRow(['Lab E', 'Praktikum Formulierung', 'beworben', new Date('2026-10-01T12:00:00Z')]);
-  await wb.xlsx.writeFile(join(src, 'tracker.xlsx'));
+  // A workbook the way Excel saves it: shared strings, and a date as a styled number.
+  const words = ['Overview', 'Firma', 'Stelle', 'Status', 'Datum', 'Lab E', 'Praktikum Formulierung', 'beworben'];
+  const main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const s = (ref, i) => `<c r="${ref}" t="s"><v>${i}</v></c>`;
+  const zip = new (await import('jszip')).default();
+  zip.file('xl/workbook.xml', `<workbook ${main} xmlns:r="${rel}"><sheets><sheet name="Tracker" sheetId="1" r:id="rId1"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`);
+  zip.file('xl/sharedStrings.xml', `<sst ${main}>${words.map((w) => `<si><t>${w}</t></si>`).join('')}</sst>`);
+  zip.file('xl/styles.xml', `<styleSheet ${main}><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14" applyNumberFormat="1"/></cellXfs></styleSheet>`);
+  zip.file('xl/worksheets/sheet1.xml', `<worksheet ${main}><sheetData><row r="1">${s('A1', 0)}</row><row r="2">${s('A2', 1)}${s('B2', 2)}${s('C2', 3)}${s('D2', 4)}</row><row r="3">${s('A3', 5)}${s('B3', 6)}${s('C3', 7)}<c r="D3" s="1"><v>46296.5</v></c></row></sheetData></worksheet>`);
+  fs.writeFileSync(join(src, 'tracker.xlsx'), await zip.generateAsync({ type: 'nodebuffer' }));
   let sqlite = false;
   try {
     const { DatabaseSync } = await import('node:sqlite');

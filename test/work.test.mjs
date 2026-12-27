@@ -146,6 +146,7 @@ test('runToday queues results and leaves the tracker untouched until the user de
   const home = newHome();
   const row = dueRow(home);
   const profile = loadProfile(home);
+  profile.daily.ai = 'full';
   const calls = [];
   const res = await runToday({ home, profile, agent: 'claude', steps: ['evaluate', 'followups'], ask: fakeAgent(profile, calls), fetch: async () => ({ text: JD }), log: () => {}, today });
   assert.deepEqual([res.evaluated, res.drafted, res.errors.length], [2, 1, 0]);

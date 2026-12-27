@@ -46,6 +46,48 @@ To use such an endpoint for the panel and `apply-pilot today`, set it once:
 apply-pilot agent compatible --base-url http://localhost:11434/v1 --model qwen2.5:14b --test
 ```
 
-If it needs a key, enter it on the panel's AI page or put `APPLY_PILOT_AI_KEY` in the data folder's `.env`.
+If it needs a key, enter it in the panel under Settings › AI agent or put `APPLY_PILOT_AI_KEY` in the data folder's `.env`.
 
-As an agent backend (opencode or similar with a DeepSeek model), give it `AGENTS.md` as its instructions file. It then uses the CLI exactly like Claude Code or Codex.
+`apply-pilot agent compatible --models` lists the model names the address offers.
+
+## opencode
+
+As the background worker, with any provider you have set up in opencode:
+
+```bash
+apply-pilot agent opencode --model PROVIDER/MODEL --test
+```
+
+Apply-Pilot starts it with all tools and MCP servers switched off for that one call. Your own opencode settings are not changed.
+
+To let opencode drive the CLI instead, give it `AGENTS.md` as its instructions file.
+
+## Gemini, Kimi, Qwen and other services
+
+Use their OpenAI-compatible API: choose the service in Settings › AI agent, or pass its address with `--base-url`. Command-line programs that cannot switch their tools off are not offered as background workers, because postings and mails are untrusted text.
+
+## A backup
+
+```bash
+apply-pilot agent claude --backup deepseek
+```
+
+The backup is used when the first choice is signed out, over its limit or cannot be started. `--backup none` removes it.
+
+## MCP: any agent that supports it
+
+`apply-pilot mcp` is a local MCP server over standard input and output. It can list applications, postings and due follow-ups, hand out an evaluation or follow-up task, and take the result. A result goes to the review list on the Today page; the user decides. The server cannot send, submit or change the tracker.
+
+```bash
+claude mcp add apply-pilot -- apply-pilot mcp
+```
+
+For programs with a JSON configuration, such as Claude Desktop or Cursor:
+
+```json
+{ "mcpServers": { "apply-pilot": { "command": "apply-pilot", "args": ["mcp"] } } }
+```
+
+On Windows, a program that cannot start `.cmd` files needs `"command": "node", "args": ["C:/path/to/Apply-Pilot/bin/apply-pilot.mjs", "mcp"]`. The data folder is the one `apply-pilot home` shows; set `APPLY_PILOT_HOME` in the server's `env` to use another.
+
+The agent and its model provider receive what these tools return, including your experience and notes.

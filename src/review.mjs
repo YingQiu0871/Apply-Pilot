@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { closePipeline } from './additions.mjs';
 import { localDate } from './config.mjs';
 import { lintText } from './lint.mjs';
-import { noteFor, statusFor } from './mail.mjs';
+import { MAIL_KINDS, noteFor, statusFor } from './mail.mjs';
 import { Tracker, findDuplicates } from './tracker.mjs';
 
 export const reviewFile = (home) => join(home, 'data', 'review.json');
@@ -70,7 +70,7 @@ function approveEvaluation(item, { trackerFile, pipelineFile, today }) {
   const dupe = findDuplicates(tracker.rows(), { company: e.company, role: e.role, url: e.url })[0];
   let num = dupe?.num;
   if (!dupe) {
-    const row = tracker.add({ date: today, company: e.company || '?', role: e.role || '?', score: `${e.score100}/100`, status: e.decision === 'Skip' ? 'SKIP' : 'Evaluated', url: e.url, notes: `${e.decision}: ${e.summary || ''}` });
+    const row = tracker.add({ date: today, company: e.company || '?', role: e.role || '?', score: e.by === 'rules' ? '' : `${e.score100}/100`, status: e.decision === 'Skip' ? 'SKIP' : 'Evaluated', url: e.url, notes: `${e.by === 'rules' ? `screened by rules, match ${e.score100}/100${e.filters?.length ? `: ${e.filters.join(', ')}` : ''}` : `${e.decision}: ${e.summary || ''}`}${e.details?.deadline ? ` [deadline ${e.details.deadline}]` : ''}` });
     tracker.save();
     num = row.num;
   }
@@ -94,6 +94,13 @@ function recordFollowup(item, edits, { trackerFile, profile, today }) {
 // "log" records the message; "replied" also records that the user sent the reply themselves.
 function recordMail(item, edits, action, { trackerFile, profile, today }) {
   const m = { ...item.payload, reply: String(edits.reply ?? item.payload.reply ?? '') };
+  if (m.choices) {
+    // Mail that could be about several applications: the user names the application and the kind.
+    const chosen = m.choices.find((c) => c.num === Number(edits.num ?? (m.choices.length === 1 ? m.choices[0].num : NaN)));
+    if (!chosen || !MAIL_KINDS.includes(edits.kind)) throw new Error('choose the application and the kind of message in the panel first');
+    Object.assign(m, chosen, { kind: edits.kind, summary: m.subject });
+    delete m.choices;
+  }
   if (action === 'replied') {
     if (!m.reply.trim()) throw new Error('the reply is empty');
     const blocked = lintText(m.reply, profile).issues.filter((i) => i.rule === 'forbidden-claim');
@@ -116,7 +123,8 @@ export function applyDecision({ queue, id, action, edits = {}, home, profile, tr
   if (!item) throw new Error(`no review item ${id}`);
   if (item.status !== 'pending') throw new Error(`already ${item.status}`);
   if (action === 'retry') {
-    if (item.type !== 'unread') throw new Error(`cannot retry a ${item.type}`);
+    // A posting screened by rules can go to the AI later.
+    if (item.type !== 'unread' && !(item.type === 'evaluation' && item.payload.by === 'rules')) throw new Error(`cannot retry a ${item.type}`);
     // Forgetting the item puts the posting back in line for the next run.
     queue.items.splice(queue.items.indexOf(item), 1);
     queue.save();

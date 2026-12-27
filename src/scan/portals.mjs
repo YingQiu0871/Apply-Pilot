@@ -19,6 +19,7 @@
 // Boards change. Every provider fails soft: errors are collected, never thrown.
 import { join } from 'node:path';
 import { localDate } from '../config.mjs';
+import { inLanes, siteOf } from './lanes.mjs';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -178,9 +179,15 @@ async function successfactors(c, kw) {
   return [...out.values()];
 }
 
+// A site that has moved answers with an ordinary page. That is a fault to report, not "0 found".
+export function isFeed(xml, tags = 'rss|rdf:RDF|feed|item') {
+  if (!new RegExp(`<(${tags})[\\s/>]`, 'i').test(String(xml))) throw new Error('the site sent a web page instead of its job feed; it may have moved or be under repair');
+}
+
 async function personio(c) {
   const origin = new URL(c.url).origin;
   const xml = await request(`${origin}/xml`, { json: false });
+  isFeed(xml, 'workzag-jobs|position');
   return [...String(xml).matchAll(/<position>([\s\S]*?)<\/position>/g)].map(([, p]) => {
     const tag = (t) => decode((p.match(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`)) || [])[1]);
     return { title: tag('name'), url: `${origin}/job/${tag('id')}`, location: tag('office'), posted: tag('createdAt').slice(0, 10) };
@@ -214,6 +221,7 @@ async function ashby(c) {
 // <company>.teamtailor.com (or a custom career domain served by Teamtailor): public RSS feed
 async function teamtailor(c) {
   const xml = await request(`${new URL(c.url).origin}/jobs.rss`, { json: false });
+  isFeed(xml);
   return [...String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, it]) => {
     const t = (n) => decode((it.match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`)) || [])[1]?.replace(/<!\[CDATA\[|\]\]>/g, ''));
     return { title: t('title'), url: t('link'), location: [t('tt:city') || t('city'), t('tt:country') || t('country')].filter(Boolean).join(', ') || t('tt:location'), posted: day(t('pubDate')) };
@@ -259,13 +267,25 @@ export function passesFilters(job, cfg, today = localDate()) {
   return null;
 }
 
+// These providers answer for every employer from one address.
+const ONE_API = new Set(['smartrecruiters', 'greenhouse', 'lever', 'ashby', 'workable']);
+
 export async function scanPortals(profile, { only, log = console.log } = {}) {
   const cfg = profile.sources.portals || {};
   const kw = cfg.keywords || [];
   const result = { scannedAt: new Date().toISOString(), jobs: [], skipped: {}, errors: [], websearch: [], perCompany: [] };
-  for (const c of cfg.companies || []) {
-    if (c.enabled === false || (only && !c.name.toLowerCase().includes(only.toLowerCase()))) continue;
-    if (c.provider === 'websearch') { result.websearch.push({ company: c.name, url: c.url, query: c.query || null }); continue; }
+  const companies = (cfg.companies || []).filter((c) => c.enabled !== false && (!only || c.name.toLowerCase().includes(only.toLowerCase())));
+  for (const c of companies) if (c.provider === 'websearch') result.websearch.push({ company: c.name, url: c.url, query: c.query || null });
+  const boards = companies.filter((c) => c.provider !== 'websearch');
+  // Network work side by side; the result is then put together in the order of the profile.
+  const fetched = await inLanes(boards, (c) => (ONE_API.has(c.provider) ? c.provider : siteOf(c.url)), async (c) => {
+    const fn = PROVIDERS[c.provider];
+    if (!fn) return {};
+    const t0 = Date.now();
+    try { return { jobs: await fn(c, c.keywords || kw), ms: Date.now() - t0 }; } catch (e) { return { error: e, ms: Date.now() - t0 }; }
+    finally { log(`${c.name}: read in ${Math.round((Date.now() - t0) / 1000)} s`); }
+  });
+  for (const [i, c] of boards.entries()) {
     const fn = PROVIDERS[c.provider];
     if (!fn) {
       // Say so instead of quietly treating it as a web search: an unsupported provider is never scanned.
@@ -274,9 +294,8 @@ export async function scanPortals(profile, { only, log = console.log } = {}) {
       log(`${c.name} (${c.provider}): UNSUPPORTED provider`);
       continue;
     }
-    const t0 = Date.now();
-    try {
-      const jobs = await fn(c, c.keywords || kw);
+    const { jobs, error, ms } = fetched[i];
+    if (!error) {
       let kept = 0;
       for (const j of jobs) {
         const why = passesFilters(j, cfg);
@@ -284,12 +303,12 @@ export async function scanPortals(profile, { only, log = console.log } = {}) {
         result.jobs.push({ company: c.name, provider: c.provider, ...j });
         kept += 1;
       }
-      result.perCompany.push({ company: c.name, provider: c.provider, found: jobs.length, kept, ms: Date.now() - t0 });
+      result.perCompany.push({ company: c.name, provider: c.provider, found: jobs.length, kept, ms });
       log(`${c.name} (${c.provider}): ${jobs.length} found, ${kept} kept`);
-    } catch (e) {
-      result.errors.push(`${c.name}: ${e.message}`);
-      result.perCompany.push({ company: c.name, provider: c.provider, found: 0, kept: 0, error: e.message, ms: Date.now() - t0 });
-      log(`${c.name} (${c.provider}): ERROR ${e.message}`);
+    } else {
+      result.errors.push(`${c.name}: ${error.message}`);
+      result.perCompany.push({ company: c.name, provider: c.provider, found: 0, kept: 0, error: error.message, ms });
+      log(`${c.name} (${c.provider}): ERROR ${error.message}`);
     }
   }
   for (const q of cfg.searchQueries || []) if (q.enabled !== false) result.websearch.push({ name: q.name, query: q.query });

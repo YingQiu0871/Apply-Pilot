@@ -16,7 +16,9 @@ export const EVENT_TYPES = {
 };
 
 // Phrases that mention an action without it having happened.
-const NEGATED = /\b(?:not|never)\s+(?:yet\s+)?(?:applied|submitted|sent|replied)\b|\bno\s+(?:further\s+|new\s+)?(?:recruiter\s+)?(?:follow-?ups?|repl(?:y|ies)|responses?|rejection\s+emails?|corrections?)\b|\balready\s+applied\b|未投递|未提交|未发送|尚未(?:投递|提交|发送)/gi;
+const NEGATED = /\b(?:not|never)\s+(?:yet\s+)?(?:applied|submitted|sent|replied)\b|\bno\s+(?:further\s+|new\s+)?(?:recruiter\s+)?(?:follow-?ups?|repl(?:y|ies)|responses?|rejection\s+emails?|corrections?)\b|\balready\s+applied\b|(?:尚|还|仍)?未(?:点|做)?(?:最终|正式)?(?:投递|提交|发送)|不(?:发送|提交|投递)|(?:提交|投递)(?:前|要求|截止)/gi;
+// Facts about the posting that a note carries along: they say nothing about what happened.
+const FIELDS = /(?:^|;\s*)(?:DDL|deadline|start|checked|条目|截止日期|入学)\s*[:：][^;]*/gi;
 
 // Checked in order on one piece of text; the first match wins.
 const REJECTED = /\breject|not retained|non retenue|not selected|not progressed|\bregret|already filled|(?:position|place|post[ei]|poste)s?\b.{0,40}\b(?:filled|closed|pourvu)|has been filled|cannot host|full capacity|unable to offer|(?:another|other) (?:candidate|student)|higher-ranked|priority to candidates|not .{0,20}moving forward|\babsage\b|\bghosted\b|\bsilent rejection\b|未被保留|未获保留|未进入下一轮|招满|拒|未录用/i;
@@ -45,13 +47,23 @@ const WEAK_RULES = [
 
 const firstMatch = (rules, text) => rules.find(([, re]) => re.test(text))?.[0];
 
-/** Fine type of a note fragment. The opening clause decides first, because later ones are often asides. */
-export function eventType(text) {
+/**
+ * Fine type of a note fragment. The opening clause decides first, because later ones are often asides.
+ * While an application is undecided nothing has been submitted, and only the opening clause counts:
+ * what follows describes the posting ("interviews in March", "may be filled").
+ */
+export function eventType(text, undecided = false) {
   const raw = String(text || '').trim();
   if (/^(?:audit|correction)\b/i.test(raw)) return 'audit';
-  const clean = raw.replace(NEGATED, ' ').replace(/\[[^\]]*\]/g, ' ').trim();
-  if (REJECTED.test(clean)) return /\binterview|面试/i.test(clean) ? 'afterinterview' : GHOSTED.test(clean) ? 'ghosted' : FILLED.test(clean) ? 'filled' : 'rejected';
+  const clean = raw.replace(FIELDS, ' ').replace(NEGATED, ' ').replace(/\[[^\]]*\]/g, ' ').trim();
+  if (/^(?:我|用户)?已?婉拒(?!信)/.test(clean)) return 'note'; // the applicant said no
   const opening = clean.split(/[;；。]|\.\s/)[0];
+  if (undecided) {
+    const type = eventType(opening);
+    const planned = type === 'outreach' && !/\bsent\b|\bemailed\b|\bscheduled\b|已发|发出|发送/i.test(opening); // "contact them" is a plan
+    return type === 'applied' || planned ? 'note' : type === 'note' ? firstMatch(WEAK_RULES, clean) || 'note' : type;
+  }
+  if (REJECTED.test(clean)) return /\binterview|面试/i.test(clean) ? 'afterinterview' : GHOSTED.test(clean) ? 'ghosted' : FILLED.test(clean) ? 'filled' : 'rejected';
   return firstMatch(RULES, opening) || firstMatch(RULES, clean) || firstMatch(WEAK_RULES, clean) || 'note';
 }
 

@@ -67,11 +67,11 @@ function stage() {
 
   const privacy = [
     'PRIVACY / 隐私',
-    'Apply-Pilot runs on your computer. It has no server, no account and no telemetry. Your data stays in your data folder (Documents\\Apply-Pilot by default). It is only sent to the job sites, search services and AI model providers you choose to use, when you run a scan or an evaluation. Uninstalling keeps your data folder. Full policy: PRIVACY.md in the install folder, or https://github.com/YingQiu0871/Apply-Pilot/blob/main/PRIVACY.md',
-    'Apply-Pilot 在你的电脑上运行，没有服务器、没有账号，也没有任何遥测。数据保存在你的数据目录（默认是 文档\\Apply-Pilot），只有在你运行扫描或评估时，才会发送给你选择使用的招聘网站、搜索服务和 AI 模型服务商。卸载时保留数据目录。完整策略见安装目录中的 PRIVACY.md。',
+    'Apply-Pilot runs on your computer. It has no server, no account and no telemetry. Your data stays in your data folder (Documents\\Apply-Pilot by default). It is sent only to the services you choose (job sites, search services, your mail server and AI providers), when you use a feature that needs them. Uninstalling keeps your data folder. Full policy: PRIVACY.md in the install folder, or https://github.com/YingQiu0871/Apply-Pilot/blob/main/PRIVACY.md',
+    'Apply-Pilot 在你的电脑上运行，没有服务器、账号或遥测。数据保存在你的数据目录（默认是 文档\\Apply-Pilot），只有在你使用相关功能时，才会发送给你选择的服务（招聘网站、搜索服务、邮件服务器和 AI 服务商）。卸载时保留数据目录。完整策略见安装目录中的 PRIVACY.md。',
     '',
     'BUNDLED SOFTWARE / 附带软件',
-    'Electron (MIT), with Chromium and Node.js: LICENSE.electron.txt and LICENSES.chromium.html. JSZip (MIT), ExcelJS (MIT) and their dependencies: licenses inside resources\\app.asar.',
+    'Electron (MIT), with Chromium and Node.js: LICENSE.electron.txt and LICENSES.chromium.html. JSZip (MIT) and the other dependencies: licenses inside resources\\app.asar.',
     '',
   ].join('\n');
   writeFileSync(join(STAGE, 'license.rtf'), rtf(`${readFileSync(join(ROOT, 'LICENSE'), 'utf8').trim()}\n\n${privacy}`));

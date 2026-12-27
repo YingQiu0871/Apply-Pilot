@@ -11,22 +11,29 @@ import { createServer } from 'node:http';
 import { createInterface } from 'node:readline';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homeSource, loadEnv, loadProfile, localDate, paths as pathsOf, saveEnv, saveHome } from '../config.mjs';
-import { initHome, inspectHome, keepCvFile, saveDetails, savePreferences, suggestedHome, updateProfile, useTracker } from '../home.mjs';
+import { initHome, inspectHome, keepCvFile, saveDetails, savePreferences, setAiMode, suggestedHome, updateProfile, useTracker } from '../home.mjs';
 import { readCv } from '../cv.mjs';
 import { channelOf, followUpStatus } from '../followups.mjs';
 import { stageOf } from '../events.mjs';
-import { STATES, Tracker, events, findDuplicates, lastActivity, linkOf, parseScore } from '../tracker.mjs';
-import { AGENTS, clearVerified, detectAgents, launchInteractive, markVerified, readAgent, readAgentState, saveAgent, saveAgentOptions } from '../agents.mjs';
+import { deadlineOf, STATES, Tracker, events, findDuplicates, lastActivity, linkOf, parseScore } from '../tracker.mjs';
+import { AGENTS, SERVICES, agentOptions, clearVerified, detectAgents, launchInteractive, markVerified, readAgent, readAgentState, saveAgent, saveAgentOptions, saveBackup } from '../agents.mjs';
+import { readAuto } from '../auto.mjs';
+import { cloudState, initCloud, pullCloud, saveCloud } from '../cloud.mjs';
+import { listModels } from '../evaluate.mjs';
+import { collectReport, renderReport, reportState, saveReport, sendReport, testReport } from '../report.mjs';
+import { aiMode } from '../rules.mjs';
+import { addSchedule, removeSchedule, scheduleState } from '../schedule.mjs';
 import { pickUrls, profilePrompt, redactContacts, runToday, setupState, validateProfileDraft } from '../daily.mjs';
 import { clearLogins, findBrowser, openLogin, readSites, removeSite } from '../browser.mjs';
 import { ANSWER_KEYS, prefill, readAnswers, saveAnswers } from '../forms.mjs';
 import { saveLetter } from '../letters.mjs';
 import { MAIL_KEYS, PROVIDERS as MAIL_PROVIDERS, mailState, openImap, saveMailSettings, testMail } from '../mail.mjs';
 import { ReviewQueue, applyDecision, reviewFile } from '../review.mjs';
-import { SOURCES, sourceState, testSource, updateSource } from '../sources.mjs';
+import { setFocus } from '../focus.mjs';
+import { COUNTRIES, SOURCES, brokenSources, lastScans, setCountries, sourceState, testSource, updateSource } from '../sources.mjs';
 import { askAgent, askJson, testAgent } from '../worker.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -37,7 +44,7 @@ const WORK = { today: ['scan', 'mail', 'evaluate', 'followups', 'letters'], eval
 
 const TASKS = {
   doctor: { label: 'doctor', args: () => ['doctor'] },
-  all: { label: 'scan all', args: () => ['scan', 'all', '--pipeline'] },
+  all: { label: 'scan all', args: () => ['scan', 'all', '--pipeline', '--cloud'] },
   portals: { label: 'scan portals', args: () => ['scan', 'portals', '--pipeline'] },
   boards: { label: 'scan boards', args: () => ['scan', 'boards', '--pipeline'] },
   websearch: { label: 'scan websearch', args: () => ['scan', 'websearch', '--pipeline'] },
@@ -81,7 +88,7 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
       const channel = f?.channel || channelOf(r);
       return {
         num: r.num, date: r.date, company: r.company, role: r.role, status: r.status, notes: r.notes,
-        score, url: linkOf(r),
+        score, url: linkOf(r), deadline: deadlineOf(r.notes),
         lastActivity: lastActivity(r, today), events: evs, due: Boolean(f?.due), channel,
         stage: stageOf(r, evs, { score, thresholds: profile.scoring?.thresholds, channel, today }),
       };
@@ -149,12 +156,12 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     if (running) return { ok: false, error: `"${running}" is still running` };
     if (WORK[id]) {
       const agent = readAgent(paths.home);
-      const problem = agentProblem(agent);
+      const problem = aiMode(loadProfile(paths.home)) === 'off' ? null : agentProblem(agent);
       if (problem) return { ok: false, error: problem };
       if (id === 'evaluate' && urls.length && !pickUrls(urls.join('\n')).length) return { ok: false, error: 'paste one http(s) link per line' };
       begin(id);
       profile = loadProfile(paths.home);
-      runToday({ home: paths.home, profile, agent, steps: WORK[id], urls: id === 'evaluate' ? pickUrls(urls.join('\n')) : [], scan: () => cli(['scan', 'all', '--pipeline']), log })
+      runToday({ home: paths.home, profile, agent, steps: WORK[id], urls: id === 'evaluate' ? pickUrls(urls.join('\n')) : [], scan: () => cli(['scan', 'all', '--pipeline', '--cloud']), log })
         .then((res) => { lastRun = { ...res, at: new Date().toISOString() }; finish(id, res.stopped ? 1 : 0); })
         .catch((e) => { log(`! ${e.message}`); lastRun = { evaluated: 0, drafted: 0, errors: [e.message], stopped: 'other', at: new Date().toISOString() }; finish(id, 1); });
       return { ok: true };
@@ -270,7 +277,7 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     if (problem) throw new Error(problem);
     if (running) throw new Error(`"${running}" is still running`);
     begin('read CV');
-    try { return { ok: true, removed: redactContacts(cv).removed, draft: await askJson((p) => askAgent(agent, p, { home: paths.home }), profilePrompt(cv), validateProfileDraft) }; }
+    try { return { ok: true, removed: redactContacts(cv).removed, draft: await askJson((p) => askAgent(agent, p, { home: paths.home }), profilePrompt(cv, profile.focus), validateProfileDraft) }; }
     finally { finish('read CV', 0); }
   };
   const saveProfile = (body) => {
@@ -307,9 +314,30 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     writeFileSync(path, file.data);
     return { ok: true, path };
   };
+  // One slow job at a time, shown like any other task.
+  const busy = async (label, fn) => {
+    if (running) throw new Error(`"${running}" is still running`);
+    begin(label);
+    try { const r = await fn(); finish(label, r.ok === false ? 1 : 0); return r; } catch (e) { finish(label, 1); throw e; }
+  };
+  const setAi = ({ mode, backup }) => {
+    if (running) throw new Error(`"${running}" is still running`);
+    if (backup !== undefined) saveBackup(paths.home, backup);
+    if (mode !== undefined) setAiMode(paths.home, mode);
+    return reload();
+  };
+  const showReport = ({ lang }) => ({ ok: true, ...renderReport(collectReport({ home: paths.home, profile }), { ...reportState(paths.home), ...(lang ? { lang } : {}) }) });
+  const setSchedule = ({ time }) => { if (time) addSchedule(paths.home, time); else removeSchedule(paths.home); return { ok: true, ...scheduleState(paths.home) }; };
+  const cloudFolder = ({ folder, kind }) => {
+    if (!isAbsolute(String(folder || ''))) throw new Error('enter the full path of a folder');
+    const r = initCloud(profile, folder, kind);
+    if (kind !== 'server') saveCloud(paths.home, r.folder);
+    return { ok: true, ...r };
+  };
+  const auto = () => ({ report: reportState(paths.home), schedule: scheduleState(paths.home), cloud: cloudState(paths.home), last: readAuto(paths.home).last || null });
   const reload = () => { use(paths.home); push('changed', {}); return { ok: true }; };
   const env = { version: JSON.parse(readFileSync(join(HERE, '..', '..', 'package.json'), 'utf8')).version, node: process.versions.node, platform: process.platform, desktop: Boolean(process.versions.electron), browser: Boolean(findBrowser()) };
-  const preferences = () => ({ ...profile.preferences, excludeCompanies: profile.filters.excludeCompanies, excludeLocations: profile.filters.excludeLocations, excludeKeywords: profile.filters.excludeKeywords, forbiddenClaims: profile.writing.forbiddenClaims, dimensions: (profile.scoring.dimensions || []).map(({ id, label, weight }) => ({ id, label, weight })) });
+  const preferences = () => ({ ...profile.preferences, excludeCompanies: profile.filters.excludeCompanies, excludeLocations: profile.filters.excludeLocations, excludeKeywords: profile.filters.excludeKeywords, fundedOnly: Boolean(profile.filters.fundedOnly), forbiddenClaims: profile.writing.forbiddenClaims, dimensions: (profile.scoring.dimensions || []).map(({ id, label, weight }) => ({ id, label, weight })) });
 
   const latestInbox = () => {
     if (!existsSync(paths.inbox)) return [];
@@ -332,7 +360,7 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     let pathname;
     try { ({ pathname } = new URL(req.url, 'http://localhost')); } catch { return json(res, 400, { ok: false, error: 'bad request' }); }
     if (pathname === '/api/data') {
-      try { json(res, 200, { generated: new Date().toISOString(), home: homeInfo(), env, preferences: preferences(), tracker: { path: trackerFile, own: trackerFile === join(paths.home, 'data', 'applications.md') }, followUpDays: profile.followUp.afterDays, rows: data(), running, inbox: latestInbox(), tasks: Object.keys(TASKS), agents, agent: readAgent(paths.home), review: queue().pending(), sources: sourceState(profile), sites: readSites(paths.home), mail: { ...mailState(paths.home), providers: Object.entries(MAIL_PROVIDERS).map(([id, p]) => ({ id, label: p.label, host: p.host, help: p.help })) }, lastRun, lastPrefill, answers: readAnswers(paths.home), answerKeys: ANSWER_KEYS, ready: setupState(profile, { ...readAgentState(paths.home), available: Boolean(agents[readAgent(paths.home)]?.ready) }), candidate: { summary: profile.candidate?.summary || '', facts: profile.candidate?.facts || [], languages: profile.candidate?.languages || [], name: profile.candidate?.name || '' } }); }
+      try { const scans = lastScans(paths.inbox); json(res, 200, { generated: new Date().toISOString(), home: homeInfo(), env, focus: profile.focus || null, countries: profile.sources?.countries || [], allCountries: COUNTRIES, preferences: preferences(), tracker: { path: trackerFile, own: trackerFile === join(paths.home, 'data', 'applications.md') }, followUpDays: profile.followUp.afterDays, rows: data(), running, inbox: latestInbox(), tasks: Object.keys(TASKS), agents, agent: readAgent(paths.home), backup: readAgentState(paths.home).backup || '', aiMode: aiMode(profile), services: SERVICES, auto: auto(), review: queue().pending(), sources: sourceState(profile, scans), broken: brokenSources(profile, scans), sites: readSites(paths.home), mail: { ...mailState(paths.home), providers: Object.entries(MAIL_PROVIDERS).map(([id, p]) => ({ id, label: p.label, host: p.host, help: p.help })) }, lastRun, lastPrefill, answers: readAnswers(paths.home), answerKeys: ANSWER_KEYS, ready: setupState(profile, { ...readAgentState(paths.home), available: Boolean(agents[readAgent(paths.home)]?.ready) }), candidate: { summary: profile.candidate?.summary || '', facts: profile.candidate?.facts || [], languages: profile.candidate?.languages || [], name: profile.candidate?.name || '' } }); }
       catch (err) { res.writeHead(500).end(String(err)); }
       return;
     }
@@ -360,6 +388,16 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
       if (pathname === '/api/agent/test') return withBody(testConnection);
       if (pathname === '/api/agent/key') return withBody(saveKey);
       if (pathname === '/api/agent/options') return withBody(saveOptions);
+      if (pathname === '/api/agent/models') return withBody(async () => ({ ok: true, models: await listModels(agentOptions(paths.home, 'compatible').baseUrl || '', process.env.APPLY_PILOT_AI_KEY) }));
+      if (pathname === '/api/ai') return withBody(setAi);
+      if (pathname === '/api/report/save') return withBody((b) => ({ ok: true, ...saveReport(paths.home, b) }));
+      if (pathname === '/api/report/show') return withBody(showReport);
+      if (pathname === '/api/report/test') return withBody(() => busy('test message', () => testReport(paths.home)));
+      if (pathname === '/api/report/send') return withBody(() => busy('daily report', () => sendReport({ home: paths.home, profile })));
+      if (pathname === '/api/schedule') return withBody(setSchedule);
+      if (pathname === '/api/cloud/init') return withBody(cloudFolder);
+      if (pathname === '/api/cloud/from') return withBody(({ from }) => { saveCloud(paths.home, from); return { ok: true }; });
+      if (pathname === '/api/cloud/pull') return withBody(() => busy('cloud results', async () => ({ ok: true, ...(await pullCloud({ home: paths.home, profile })) })));
       if (pathname === '/api/login/open') return withBody(({ url }) => ({ ok: true, ...openLogin(paths.home, url) }));
       if (pathname === '/api/login/remove') return withBody(({ site }) => { removeSite(paths.home, site); return { ok: true }; });
       if (pathname === '/api/login/clear') return withBody(() => { clearLogins(paths.home); return { ok: true }; });
@@ -377,6 +415,8 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
       if (pathname === '/api/profile/redact') return withBody(({ text }) => ({ ok: true, ...redactContacts(String(text || '')) }), 6e5);
       if (pathname === '/api/profile/save') return withBody(saveProfile, 6e5);
       if (pathname === '/api/profile/preferences') return withBody((b) => { savePreferences(paths.home, b); return reload(); }, 1e5);
+      if (pathname === '/api/focus') return withBody(({ focus }) => { if (running) throw new Error(`"${running}" is still running`); return { ...setFocus(paths.home, focus), ...reload() }; });
+      if (pathname === '/api/countries') return withBody(({ countries }) => { if (running) throw new Error(`"${running}" is still running`); const closed = setCountries(paths.home, countries); return { ...reload(), closed }; });
       if (pathname === '/api/profile/details') return withBody((b) => { saveDetails(paths.home, b); return reload(); }, 1e5);
       if (pathname === '/api/cv/read') return withBody(loadCv, 2e7);
       if (pathname === '/api/import/upload') return withBody(uploadTable, 4e7);

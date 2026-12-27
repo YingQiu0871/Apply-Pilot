@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.12.0 — 2026-12-27
+
+Focus on jobs and internships, or on PhD positions:
+
+- Choose the focus in step 2 of the setup guide, in Settings, or with `apply-pilot focus job|phd`. Profiles without a focus work as before. Your own scoring criteria are kept.
+- PhD: scores topic, funding, eligibility, dates and supervisor. The review card lists deadline, funding, supervisor, requirements you may not meet and required documents. Positions that state they are unfunded can be excluded. Letters are motivation letters; a draft that claims to have read papers is rejected. Follow-ups are counted from the deadline.
+- Jobs: the review card lists deadline, contract and pay. Countries and job-board keys can be set in the guide. Without a choice, Adzuna, Jooble and Careerjet search only France, as before. A board that covers none of the chosen countries is turned off, and the guide says so.
+- Titles that clearly belong to the other focus are skipped.
+- A deadline is used only if its day appears in the posting. A past date counts only if its year stands next to it. It is saved in the tracker notes. The Today page lists evaluated postings that close within 30 days, and letters are drafted for the nearest deadline first.
+
+Panel:
+
+- Four pages instead of ten: Today, Applications, Activity and Settings. Overview is part of Today, follow-ups are a tab of Applications, and everything to set up is a tab of Settings. Links to the old pages still work.
+- Today shows what waits for your decision first. The run log is folded away; its last line and any error stay in view.
+- Review cards show deadline, funding, contract, pay and requirements you may not meet. The rest opens under "Details". Ten postings are shown at first.
+- AI agents and job sources are lists. Each one opens for its key, model or search terms, and sources that are on come first.
+- Experience and preferences can be edited from Settings, and the application answers are grouped.
+- On phones the four pages fit on one line.
+- The to-do list has one line per application. Offers, interviews and requests come first, then what closes within two weeks. With nothing to review it takes the main column.
+- Applications can be sorted by latest activity, deadline or score, and show the deadline of postings you have not decided on.
+- More error messages appear in Chinese in the Chinese panel.
+
+Notes and export:
+
+- Deadlines are also read from notes such as `DDL: 2027-01-10` and `2027-01-17 23:59 CET 截止`. "No fixed deadline" and opening days are no longer taken for one.
+- A posting you have not decided on no longer shows an application, interview or rejection because its description mentions one.
+- The timeline is in date order even if the notes are not.
+- The Excel export needs no extra package any more and has a Deadline column. `exceljs`, which had known vulnerabilities, is gone.
+
+Less work for the AI:
+
+- Choose how much to use an AI: rules first (default), all by AI, or none. By rules, postings are sorted by how well they match your search terms and experience, plainly worded rejections and receipts are sorted, and follow-ups are written from a fixed text in English, French, German or Chinese. Your own text goes in `writing.followup` in `profile.json`.
+- Without an AI, each posting gets its match, deadline and exclusions, but no score. Any of them can be sent to an AI later.
+- The best matches are evaluated first.
+
+AI connections:
+
+- New: opencode and the Claude API. Settings › AI agent has presets for common OpenAI-compatible services and can list their models.
+- A backup is used when the chosen AI is signed out, over its limit or unavailable.
+- `apply-pilot mcp` lets an agent read your applications and hand in evaluations and follow-ups for review.
+- `eval run --provider anthropic` uses a current model and no longer sends settings that newer models refuse.
+
+Automation (in Settings, everything is off until you turn it on):
+
+- Daily report with new postings, close deadlines, due follow-ups and what waits for you. It is sent through your own mailbox to one address you enter, after a test message. It can be limited to numbers.
+- Daily run at a set time through Task Scheduler, launchd or cron.
+- Cloud search in a private GitHub repository or on your own server. Only sources and search terms go there. Sources read there in the last 36 hours are skipped locally.
+
+Mail:
+
+- Automatic mail from recruiting systems is read, including rejections and interview invitations from no-reply addresses. It must be about an application and name an employer you had already applied to, or come from its domain. If it could belong to several applications, you choose; it is not sent to the AI. No reply is drafted for no-reply addresses. Mail from before the last check is not read again.
+- Mail recognised as sign-in codes, password mail, adverts or mailing lists is not sent to the AI; the log says how many were left out. If a person mentions a code or password, you sort the message yourself. A meeting passcode does not hide an invitation.
+- When several applications share a contact or a domain, the first or best guess was taken before. Now you choose unless the message names one role.
+- When the AI gives no usable answer, the message waits for you to sort. Before, it was lost.
+- Mail from systems shared by many employers, such as SmartRecruiters or Workday, is no longer matched by the system's address alone.
+- Automatic messages are sorted by content, except out-of-office replies. All were logged as "auto-reply" before.
+
+Scans:
+
+- Up to six sites are read at the same time. Sources on the same site are read one after another.
+- A job feed that returns a web page is reported as an error instead of "0 found". The same check covers Teamtailor, Personio, Euraxess and Institut Pasteur.
+- Job sources shows when each board was last read and what it found. Sources that failed are listed on the Today page.
+
+Other:
+
+- `apply-pilot home PATH` refuses a folder whose tracker cannot be saved safely, as the panel does.
+- Saving a letter no longer overwrites tracker changes made while the PDF was being written.
+- Different PhD projects at one university are no longer treated as one posting.
+- A tracker file that is empty or has only a title can be used.
+- Choosing "Other IMAP server" shows the server field, and keys or mailbox details being typed are kept when the page refreshes.
+- Small grey text and dark-mode buttons have more contrast, and applications can be opened from the keyboard.
+- Interface texts, README and privacy policy are shorter. Corrected: the policy said that forms are never filled and passwords never stored, but prefill fills forms when you start it, and the mailbox app password is kept in `.env`.
+
 ## 0.11.0 — 2026-12-27
 
 Connecting an AI agent:

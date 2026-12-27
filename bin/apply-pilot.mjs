@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // apply-pilot command line. Run `apply-pilot help` for the command list.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { homeDir, homeSource, loadEnv, loadProfile, paths, saveHome, settingsFile } from '../src/config.mjs';
 import { initHome, inspectHome } from '../src/home.mjs';
@@ -28,12 +29,20 @@ function parseArgs(argv) {
   return { pos, opt };
 }
 
-const HELP = `Apply-Pilot — local job/internship application pipeline
+/** All sources, in a process of its own; the lines go to `log` or straight to the terminal. */
+const scanAll = (log) => new Promise((done) => {
+  const child = spawn(process.execPath, [join(PKG, 'bin', 'apply-pilot.mjs'), 'scan', 'all', '--pipeline', '--cloud'], { stdio: log ? ['ignore', 'pipe', 'pipe'] : 'inherit', windowsHide: true });
+  child.on('error', () => done(1)).on('close', done);
+  if (log) for (const s of [child.stdout, child.stderr]) createInterface({ input: s }).on('line', (l) => l && log(l));
+});
+
+const HELP = `Apply-Pilot: local tool for job, internship and PhD applications
 
 Data folder: APPLY_PILOT_HOME, else the folder saved with "home PATH" or in the panel, else ./apply-data.
 It holds profile.json, data/applications.md, inbox/, output/.
 
-  init [--example NAME]                 create the data directory (examples: ${['generic', 'pharma-m2-europe'].join(', ')})
+  focus [job|phd]                       what you look for: jobs and internships, or PhD positions
+  init [--example NAME] [--focus F]     create the data directory (examples: ${['generic', 'pharma-m2-europe'].join(', ')})
   home [PATH] [--init [EXAMPLE]]        show the data folder, or save PATH as the default (--init creates it)
   doctor                                check setup (node, profile, tracker, optional tools, API keys)
   ui [--port 4321] [--open]             dashboard + control panel (scans, checks, export) in your browser
@@ -48,15 +57,24 @@ It holds profile.json, data/applications.md, inbox/, output/.
   eval prompt JD.txt                    print the scoring prompt for your agent to answer
   eval score ANSWER.json [--jd JD.txt]  weighted score from the agent's JSON answer
   eval run JD.txt [--provider deepseek|openai|openrouter|ollama|anthropic] [--model M] [--add]
-  agent [claude|codex|deepseek|dsh|compatible] [--model M] [--base-url URL] [--test]
-                                        show or choose the AI agent; --test sends one short request.
+  agent [claude|codex|deepseek|dsh|opencode|anthropic|compatible] [--model M] [--base-url URL] [--test]
+        [--backup NAME|none] [--models] show or choose the AI agent; --test sends one short request. --backup takes
+                                        over when the first is signed out or out of quota; --models lists the service's models.
                                         compatible = any OpenAI-style API, e.g. Ollama at http://localhost:11434/v1
   prefill NUM [--next]                  open the application page and fill it from your answers; you submit.
                                         --next fills the page you moved to in the window that is still open
   mail [test]                           mailbox settings (set up in the panel), or one read-only connection test
   login URL | login list | login remove SITE | login clear   sign in to a site in a separate browser profile
   sources [test ID]                     show job sources, or send one small test request
-  today [--no-scan] [--only evaluate,followups,letters] [URL...]   scan, evaluate and draft; with URLs, evaluate those postings only
+  today [--no-scan] [--only scan,mail,evaluate,followups,letters] [URL...]   scan, check mail, evaluate and draft; with URLs, evaluate those postings only
+  daily [--log]                         what the scheduled run does: cloud results, scan, today's work, then the report by email if it is on
+  report [show|send] [--counts] [--lang en|zh]   today's report; "send" mails it to the address in the settings
+  schedule [HH:MM|off]                  run "daily" every day with the system's own scheduler
+  cloud init DIR [--server]             write a search folder for a private GitHub repository, or for your own server
+  cloud run DIR                         one search in that folder (this is what GitHub or the server runs)
+  cloud from PATH|URL|off               where this computer fetches the results
+  cloud pull                            fetch them now
+  mcp                                   serve the data folder to an agent over the Model Context Protocol
   review [approve|reject ID]            list the review queue, or decide one item
   jd URL [--out FILE] [--browser] [--json]   fetch a job description (ATS APIs, page text, optional browser)
   keywords REPORT.md [--cv cv.md] [--json]   which "## Keywords extracted" items your CV covers
@@ -73,7 +91,8 @@ It holds profile.json, data/applications.md, inbox/, output/.
   merge-additions [DIR] [--dry-run]     merge batch TSV tracker additions (default DIR: batch/tracker-additions)
   export xlsx OUT.xlsx                  tracker to a fresh spreadsheet
 
-Nothing here sends email or submits forms. Agents must get your approval first (see AGENTS.md).`;
+Nothing here submits forms or writes to employers. The only email it can send is the daily report,
+to the one address you entered. Agents must get your approval first (see AGENTS.md).`;
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
@@ -89,13 +108,22 @@ async function main() {
       const { wrote } = initHome(home, opt.example || 'generic');
       for (const f of wrote) console.log(`wrote ${f}`);
       if (!wrote.length) console.log(`kept existing files in ${home}`);
+      if (opt.focus) { const { setFocus } = await import('../src/focus.mjs'); console.log(`focus: ${setFocus(home, opt.focus).focus}`); }
       console.log('Next: edit profile.json, then `apply-pilot ui`.');
+      break;
+    }
+    case 'focus': {
+      const { setFocus } = await import('../src/focus.mjs');
+      if (!pos[0]) { console.log(profile.focus || 'not chosen: apply-pilot focus job|phd'); break; }
+      const r = setFocus(home, pos[0]);
+      console.log(`focus: ${r.focus}${r.ownRubric ? ' (your own scoring criteria were kept)' : ''}`);
       break;
     }
     case 'home': {
       if (pos[0]) {
         const info = inspectHome(pos[0]);
         if (info.isFile) throw new Error(`${info.home} is a file, not a folder`);
+        if (info.problem) throw new Error(`the tracker in this folder cannot be used as it is: ${info.problem}. Choose a new folder and import the file there`);
         if (!info.hasProfile && !info.hasTracker) {
           if (!opt.init) throw new Error(`${info.home} has no Apply-Pilot data; add --init to create it there`);
           initHome(info.home, typeof opt.init === 'string' ? opt.init : 'generic');
@@ -116,7 +144,7 @@ async function main() {
       ok(existsSync(p.profile), `profile ${p.profile}`);
       ok(existsSync(p.tracker), `tracker ${p.tracker} (${existsSync(p.tracker) ? tracker().rows().length + ' rows' : 'missing'})`);
       ok(profile.scoring.dimensions.length > 0, `${profile.scoring.dimensions.length} scoring dimensions`);
-      for (const mod of ['playwright', 'exceljs']) {
+      for (const mod of ['playwright']) {
         let has = true; try { await import(mod); } catch { has = false; }
         ok(has, `${mod} ${has ? 'installed' : 'not installed (optional)'}`);
       }
@@ -125,7 +153,8 @@ async function main() {
       ok(Boolean(browserFile), browserFile ? `browser for JavaScript pages: ${browserFile}` : 'no Chrome or Edge found: pages that need JavaScript will be listed for you to open');
       const { detectAgents, readAgent } = await import('../src/agents.mjs');
       const chosen = detectAgents(home)[readAgent(home)];
-      ok(Boolean(chosen?.ready), chosen ? `AI agent: ${chosen.label} ${chosen.ready ? `(${chosen.cli || chosen.baseUrl || 'API key set'})` : 'is not installed or not set up'}` : 'no AI agent chosen: apply-pilot agent NAME --test');
+      if (profile.daily.ai === 'off') ok(true, 'AI: switched off, working by rules');
+      else ok(Boolean(chosen?.ready), chosen ? `AI agent: ${chosen.label} ${chosen.ready ? `(${chosen.cli || chosen.baseUrl || 'API key set'})` : 'is not installed or not set up'}` : 'no AI agent chosen: apply-pilot agent NAME --test');
       for (const k of ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']) if (process.env[k]) ok(true, `${k} set`);
       break;
     }
@@ -135,13 +164,21 @@ async function main() {
       break;
     }
     case 'agent': {
-      const { clearVerified, detectAgents, markVerified, readAgent, saveAgent, saveAgentOptions } = await import('../src/agents.mjs');
+      const { clearVerified, agentOptions, detectAgents, markVerified, readAgent, readAgentState, saveAgent, saveAgentOptions, saveBackup } = await import('../src/agents.mjs');
       if (pos[0]) console.log(`selected ${saveAgent(home, pos[0])}`);
       const sel = readAgent(home);
       if (opt.model !== undefined || opt['base-url'] !== undefined) {
         if (!sel) throw new Error('choose an agent first');
         const text = (v) => (v === true ? '' : v); // a bare --model goes back to the default
         saveAgentOptions(home, sel, { model: text(opt.model), baseUrl: text(opt['base-url']) });
+      }
+      if (opt.backup !== undefined) console.log(`backup: ${saveBackup(home, ['none', 'off', true].includes(opt.backup) ? '' : opt.backup) || 'none'}`);
+      if (opt.models) {
+        const { listModels } = await import('../src/evaluate.mjs');
+        const { baseUrl } = agentOptions(home, 'compatible');
+        if (sel !== 'compatible' || !baseUrl) throw new Error('--models needs the compatible agent and its --base-url');
+        for (const m of await listModels(baseUrl, process.env.APPLY_PILOT_AI_KEY)) console.log(m);
+        break;
       }
       if (opt.test) {
         if (!sel) throw new Error('choose an agent first');
@@ -162,10 +199,64 @@ async function main() {
       const { pickUrls, runToday } = await import('../src/daily.mjs');
       const urls = pickUrls(pos.join('\n')); // `today URL...` evaluates those postings only
       const steps = urls.length ? ['evaluate'] : opt.only ? String(opt.only).split(',') : [...(opt['no-scan'] ? [] : ['scan']), 'mail', 'evaluate', 'followups', 'letters'];
-      const scan = () => new Promise((done) => { spawn(process.execPath, [join(PKG, 'bin', 'apply-pilot.mjs'), 'scan', 'all', '--pipeline'], { stdio: 'inherit' }).on('close', done); });
-      const res = await runToday({ home, profile, agent: readAgent(home), steps, urls, scan });
-      console.log(`${res.mail} mail(s) sorted, ${res.evaluated} evaluated, ${res.unread} unreadable, ${res.drafted} follow-ups and ${res.letters} letters drafted, ${res.errors.length} problem(s). Review them in the panel or with "apply-pilot review".`);
+      const res = await runToday({ home, profile, agent: readAgent(home), steps, urls, scan: () => scanAll() });
+      console.log(`${res.mail} mail(s) sorted${res.mailUnsure ? `, ${res.mailUnsure} for you to read` : ''}, ${res.evaluated} evaluated, ${res.unread} unreadable, ${res.drafted} follow-ups and ${res.letters} letters drafted, ${res.errors.length} problem(s). Review them in the panel or with "apply-pilot review".`);
       process.exitCode = res.stopped ? 1 : 0;
+      break;
+    }
+    case 'daily': {
+      const { readAgent } = await import('../src/agents.mjs');
+      const { saveAuto } = await import('../src/auto.mjs');
+      const { runToday } = await import('../src/daily.mjs');
+      const { sendReport } = await import('../src/report.mjs');
+      const file = join(home, 'daily.log');
+      if (opt.log && existsSync(file) && statSync(file).size > 1e6) writeFileSync(file, '');
+      const log = (l) => { if (opt.log) appendFileSync(file, `${l}\n`); else console.log(l); };
+      log(`== ${new Date().toISOString()}`);
+      let error = null;
+      try {
+        const res = await runToday({ home, profile, agent: readAgent(home), scan: () => scanAll(log), log });
+        error = res.stopped || (res.errors.length ? res.errors[0] : null);
+        log(`${res.evaluated} evaluated, ${res.screened} screened by rules, ${res.mail} mails sorted, ${res.drafted} follow-ups, ${res.letters} letters, ${res.errors.length} problem(s)`);
+      } catch (e) { error = e.message; log(`! ${e.message}`); }
+      // The report goes out even when a step failed.
+      const sent = await sendReport({ home, profile: loadProfile(home), auto: true });
+      log(sent.ok ? 'report sent' : `report: ${sent.skipped || `${sent.reason}: ${sent.detail}`}`);
+      saveAuto(home, 'last', { at: new Date().toISOString(), error: error ? String(error).slice(0, 300) : undefined });
+      process.exitCode = error || (!sent.ok && !sent.skipped) ? 1 : 0;
+      break;
+    }
+    case 'report': {
+      const { collectReport, renderReport, reportState, sendReport } = await import('../src/report.mjs');
+      if (pos[0] === 'send') { const r = await sendReport({ home, profile }); console.log(r.ok ? `sent to ${r.to}` : `not sent (${r.reason}): ${r.detail}`); process.exitCode = r.ok ? 0 : 1; break; }
+      const state = reportState(home);
+      console.log(renderReport(collectReport({ home, profile }), { lang: opt.lang || state.lang, detail: opt.counts ? 'counts' : state.detail }).text);
+      break;
+    }
+    case 'schedule': {
+      const { addSchedule, removeSchedule, scheduleState } = await import('../src/schedule.mjs');
+      if (!pos[0]) console.log(scheduleState(home).time ? `every day at ${scheduleState(home).time}` : 'off');
+      else if (pos[0] === 'off') { removeSchedule(home); console.log('off'); }
+      else console.log(`every day at ${addSchedule(home, pos[0]).time}; the log is ${join(home, 'daily.log')}`);
+      break;
+    }
+    case 'cloud': {
+      const c = await import('../src/cloud.mjs');
+      if (pos[0] === 'init' && pos[1]) {
+        const r = c.initCloud(profile, pos[1], opt.server ? 'server' : 'github');
+        console.log(`wrote ${r.folder}\nIt lists your sources and search terms, nothing else about you.`);
+        if (r.keys.length) console.log(`Keys to add as ${opt.server ? 'environment variables' : 'repository secrets'}: ${r.keys.join(', ')}`);
+        console.log(opt.server ? `Run once a day there: apply-pilot cloud run ${pos[1]}` : 'Push it to a PRIVATE GitHub repository, then run the "search" workflow once by hand.');
+      } else if (pos[0] === 'run' && pos[1]) await c.runCloud(pos[1]);
+      else if (pos[0] === 'from' && pos[1]) console.log(c.saveCloud(home, pos[1] === 'off' ? '' : pos[1]) ? `results come from ${pos[1]}` : 'off');
+      else if (pos[0] === 'pull') { const r = await c.pullCloud({ home, profile }); console.log(`${r.added} new of ${r.total}, ${r.tracked} already tracked, ${r.filtered} filtered${r.failed.length ? `; failed there: ${r.failed.join(', ')}` : ''}`); }
+      else if (!pos[0]) console.log(JSON.stringify(c.cloudState(home), null, 2));
+      else throw new Error('cloud init DIR | cloud run DIR | cloud from PATH|URL|off | cloud pull');
+      break;
+    }
+    case 'mcp': {
+      const { serveMcp } = await import('../src/mcp.mjs');
+      serveMcp({ home });
       break;
     }
     case 'review': {
@@ -205,7 +296,7 @@ async function main() {
       if (!row) throw new Error('prefill NUM: the application number from the tracker');
       const r = await prefill({ home, profile, row, next: Boolean(opt.next), ask: (q) => askAgent(agent, q, { home }), log: console.log });
       console.log(JSON.stringify(r, null, 2));
-      console.log('The window stays open: check every field, finish the rest and submit yourself.');
+      console.log('The window stays open: check every field, complete the rest, then submit it yourself.');
       break;
     }
     case 'mail': {
@@ -329,11 +420,24 @@ async function main() {
       if (!kinds.every((k) => ['portals', 'boards', 'websearch'].includes(k))) throw new Error('scan portals|boards|websearch|all [--only NAME] [--engine brave|mojeek|searxng] [--pipeline]');
       const portals = await import('../src/scan/portals.mjs');
       const boards = await import('../src/scan/boards.mjs');
+      let using = profile;
+      if (opt.cloud) {
+        // Results from the cloud search first; what it read well is not read again here.
+        const { cloudState, pullCloud, withoutCloud } = await import('../src/cloud.mjs');
+        const { readAuto } = await import('../src/auto.mjs');
+        if (cloudState(home)) {
+          console.log('\n== cloud');
+          try { const r = await pullCloud({ home, profile }); console.log(`${r.added} new of ${r.total}`); } catch (e) { console.log(`! cloud: ${e.message}`); }
+          const cut = withoutCloud(profile, readAuto(home).cloud);
+          using = cut.profile;
+          if (cut.covered.length) console.log(`already searched there: ${cut.covered.join(', ')}`);
+        }
+      }
       for (const kind of kinds) {
         console.log(`\n== ${kind}`);
-        const res = kind === 'portals' ? await portals.scanPortals(profile, { only: opt.only })
-          : kind === 'boards' ? await boards.scanBoards(profile, { only: opt.only })
-          : await boards.scanWebsearch(profile, { only: opt.only, engine: opt.engine });
+        const res = kind === 'portals' ? await portals.scanPortals(using, { only: opt.only })
+          : kind === 'boards' ? await boards.scanBoards(using, { only: opt.only })
+          : await boards.scanWebsearch(using, { only: opt.only, engine: opt.engine });
         const file = boards.saveScan(res, p.inbox, kind);
         console.log(`${res.jobs.length} kept, ${Object.entries(res.skipped).map(([k, v]) => `${v} ${k}`).join(', ') || 'none filtered'}, ${res.errors.length} errors`);
         const silent = (res.perCompany || []).filter((c) => !c.error && c.found === 0).map((c) => c.company);

@@ -29,14 +29,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { localDate } from '../config.mjs';
-import { passesFilters } from './portals.mjs';
+import { inLanes } from './lanes.mjs';
+import { isFeed, passesFilters } from './portals.mjs';
 
 const UA = 'apply-pilot (+https://github.com/YingQiu0871/apply-pilot)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const decode = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, ' ').trim();
 const day = (v) => { if (!v) return ''; const d = new Date(v); return Number.isNaN(+d) ? '' : d.toLocaleDateString('sv-SE'); };
 const need = (...names) => { const miss = names.filter((n) => !process.env[n]); if (miss.length) throw Object.assign(new Error(`missing ${miss.join(', ')} (put it in APPLY_PILOT_HOME/.env)`), { config: true }); };
-const kwList = (b, lang) => (Array.isArray(b.keywords) ? b.keywords : (b.keywords?.[lang] || b.keywords?.en || []));
+const NO_LIST = 'the page has no list of positions; it may have moved, changed or be under repair';
+const kwList = (b, lang) => (Array.isArray(b.keywords) ? b.keywords : (b.keywords?.[lang] || b.keywords?.en || Object.values(b.keywords || {})[0] || []));
 
 async function request(url, { method = 'GET', body, headers = {}, json = true, form } = {}) {
   const res = await fetch(url, {
@@ -71,6 +73,7 @@ async function euraxess(b) {
     for (let page = 0; page < (b.maxPages || 5); page += 1) {
       const html = await request(`https://euraxess.ec.europa.eu/jobs/search?page=${page}`, { json: false });
       const items = String(html).split('<article class="ecl-content-item"').slice(1);
+      if (!page && !items.length) throw new Error(NO_LIST); // the list is unfiltered, so it is never empty
       for (const a of items) {
         const link = a.match(/href="(\/jobs\/\d+)"[^>]*>\s*<span>([\s\S]*?)<\/span>/);
         if (!link) continue;
@@ -90,7 +93,10 @@ async function euraxess(b) {
 
 // ---- academic feeds, no key ----------------------------------------------
 
-const feedItems = (xml) => String(xml).split('<item>').slice(1);
+const feedItems = (xml) => {
+  isFeed(xml);
+  return String(xml).split('<item>').slice(1);
+};
 function field(item, name) {
   const m = item.match(new RegExp(`<${name}(?:\\s[^>]*)?>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${name}>`));
   return m ? m[1] : '';
@@ -138,6 +144,7 @@ async function phdfinder(b) {
 // One page of cards. Only master and PhD positions are kept.
 async function pasteur() {
   const html = await request('https://research.pasteur.fr/en/jobs/', { json: false });
+  if (!String(html).includes('<article ')) throw new Error(NO_LIST);
   return String(html).split('<article ').slice(1).filter((a) => /position-(master-student|phd-student)/.test(a.slice(0, 400))).map((a) => ({
     title: `${decode((a.match(/<h3[^>]*>([\s\S]*?)<\/h3>/) || [])[1])} (${/position-master/.test(a.slice(0, 400)) ? 'Master' : 'PhD'})`,
     company: `Institut Pasteur${(a.match(/<span class="lab[^"]*">([\s\S]*?)<\/span>/) || [])[1] ? ` - ${decode(a.match(/<span class="lab[^"]*">([\s\S]*?)<\/span>/)[1])}` : ''}`,
@@ -240,13 +247,18 @@ const SENIOR = /\b(post-?doc\w*|senior|sr\.|manager|director|professor\w*|facult
 export async function scanBoards(profile, { only, log = console.log } = {}) {
   const cfg = profile.sources.portals || {};
   const result = { scannedAt: new Date().toISOString(), jobs: [], skipped: {}, errors: [], perCompany: [] };
-  for (const b of profile.sources.boards || []) {
-    if (b.enabled === false || (only && !b.name.toLowerCase().includes(only.toLowerCase()))) continue;
-    const fn = BOARDS[b.provider];
+  const boards = (profile.sources.boards || []).filter((b) => b.enabled !== false && (!only || b.name.toLowerCase().includes(only.toLowerCase())));
+  const fetched = await inLanes(boards, (b) => b.provider, async (b) => {
     const t0 = Date.now();
+    if (!BOARDS[b.provider]) return {};
+    try { return { jobs: await BOARDS[b.provider](b), ms: Date.now() - t0 }; } catch (e) { return { error: e, ms: Date.now() - t0 }; }
+    finally { log(`${b.name}: read in ${Math.round((Date.now() - t0) / 1000)} s`); }
+  });
+  for (const [i, b] of boards.entries()) {
+    const fn = BOARDS[b.provider];
+    const { jobs, error, ms } = fetched[i];
     if (!fn) { result.errors.push(`${b.name}: unsupported board "${b.provider}" (use one of ${Object.keys(BOARDS).join(', ')})`); continue; }
-    try {
-      const jobs = await fn(b);
+    if (!error) {
       let kept = 0;
       for (const j of jobs) {
         const why = b.academic && SENIOR.test(j.title) ? 'senior' : b.filters === false ? null : passesFilters(j, { ...cfg, maxAgeDays: b.maxDays || cfg.maxAgeDays, ...(b.academic ? { titleFilter: undefined } : {}) });
@@ -254,12 +266,12 @@ export async function scanBoards(profile, { only, log = console.log } = {}) {
         result.jobs.push({ provider: b.provider, source: b.name, ...j });
         kept += 1;
       }
-      result.perCompany.push({ company: b.name, provider: b.provider, found: jobs.length, kept, ms: Date.now() - t0 });
+      result.perCompany.push({ company: b.name, provider: b.provider, found: jobs.length, kept, ms });
       log(`${b.name} (${b.provider}): ${jobs.length} found, ${kept} kept`);
-    } catch (e) {
-      result.errors.push(`${b.name}: ${e.message}`);
-      result.perCompany.push({ company: b.name, provider: b.provider, found: 0, kept: 0, error: e.message });
-      log(`${b.name} (${b.provider}): ${e.config ? 'NOT CONFIGURED' : 'ERROR'} ${e.message}`);
+    } else {
+      result.errors.push(`${b.name}: ${error.message}`);
+      result.perCompany.push({ company: b.name, provider: b.provider, found: 0, kept: 0, error: error.message, ms });
+      log(`${b.name} (${b.provider}): ${error.config ? 'NOT CONFIGURED' : 'ERROR'} ${error.message}`);
     }
   }
   return result;

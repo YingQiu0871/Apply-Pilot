@@ -6,6 +6,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { paths } from './config.mjs';
 import { ANSWER_KEYS } from './forms.mjs';
+import { AI_MODES } from './rules.mjs';
 import { Tracker, isPlainTracker, trackerProblem } from './tracker.mjs';
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,15 +61,21 @@ const lines = (v) => {
 };
 
 /** Change profile.json through one function; the old file is kept beside it. */
-export function editProfile(home, change) {
+export function editProfile(home, change, { backup = true } = {}) {
   const file = paths(home).profile;
   const raw = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   const before = JSON.stringify(raw);
   change(raw);
   if (JSON.stringify(raw) === before) return raw;
-  if (existsSync(file)) copyFileSync(file, `${file.replace(/\.json$/, '')}.backup-${stamp()}.json`);
+  if (backup && existsSync(file)) copyFileSync(file, `${file.replace(/\.json$/, '')}.backup-${stamp()}.json`);
   writeFileSync(file, `${JSON.stringify(raw, null, 2)}\n`);
   return raw;
+}
+
+/** How much the daily work leaves to the AI: auto, full or off (see rules.mjs). */
+export function setAiMode(home, mode) {
+  if (!AI_MODES.includes(mode)) throw new Error('choose auto, full or off');
+  return editProfile(home, (raw) => { raw.daily = { ...raw.daily, ai: mode }; }, { backup: false });
 }
 
 const PREFERENCE = { id: 'preference', label: 'Personal preference', guide: '5 = matches several likes and no dislike; 3 = nothing said about them; 1 = clearly has something the candidate dislikes' };
@@ -82,7 +89,7 @@ export function savePreferences(home, body) {
   if (Object.values(weights).some((w) => !Number.isFinite(w) || w < 0 || w > 100)) throw new Error('a weight must be a number from 0 to 100');
   return editProfile(home, (raw) => {
     raw.preferences = { likes: lines(body.likes), dislikes: lines(body.dislikes), locations: lines(body.locations) };
-    raw.filters = { ...raw.filters, excludeCompanies: lines(body.excludeCompanies), excludeLocations: lines(body.excludeLocations), excludeKeywords: lines(body.excludeKeywords) };
+    raw.filters = { ...raw.filters, excludeCompanies: lines(body.excludeCompanies), excludeLocations: lines(body.excludeLocations), excludeKeywords: lines(body.excludeKeywords), ...(typeof body.fundedOnly === 'boolean' ? { fundedOnly: body.fundedOnly } : {}) };
     raw.writing = { ...raw.writing, forbiddenClaims: lines(body.forbiddenClaims) };
     raw.scoring = { ...raw.scoring, dimensions: [...(raw.scoring?.dimensions || [])] };
     const dims = raw.scoring.dimensions;

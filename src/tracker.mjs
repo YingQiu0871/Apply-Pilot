@@ -89,6 +89,7 @@ export class Tracker {
     const full = { date: localDate(), score: '-', ...row, status, num: this.last ? this.last + 1 : this.nextNumber() };
     this.last = full.num; // reading all rows again for every added one is slow in a large import
     while (this.lines.length && this.lines.at(-1) === '') this.lines.pop();
+    if (!this.lines.some((l) => l.trim().startsWith('|'))) this.lines.push(...(this.lines.length ? [''] : []), HEADER, RULE); // an empty file, or only a title
     this.lines.push(formatLine(full));
     return full;
   }
@@ -157,7 +158,8 @@ export function normalizeUrl(raw) {
 const memo = (fn) => { const seen = new Map(); return (v) => { const k = String(v || ''); let r = seen.get(k); if (r === undefined) { if (seen.size > 20000) seen.clear(); r = fn(k); seen.set(k, r); } return r; }; };
 export const norm = memo((v) => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim());
 const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
-const STOP = new Set(['stage', 'stagiaire', 'intern', 'internship', 'm2', 'mois', 'months', 'month', 'de', 'du', 'des', 'la', 'le', 'les', 'et', 'en', 'and', 'the', 'of', 'for', 'pour', 'h', 'f', 'x']);
+const STOP = new Set(['stage', 'stagiaire', 'intern', 'internship', 'm2', 'mois', 'months', 'month', 'de', 'du', 'des', 'la', 'le', 'les', 'et', 'en', 'and', 'the', 'of', 'for', 'pour', 'h', 'f', 'x',
+  'phd', 'doctoral', 'doctorate', 'position', 'positions', 'vacancy', 'fully', 'funded', 'student', 'studentship', 'candidate']);
 // Chinese and Japanese have no spaces between words: compare pairs of characters instead.
 const words = (v) => norm(v).split(' ').flatMap((t) => (CJK.test(t) ? Array.from({ length: Math.max(1, t.length - 1) }, (_, i) => t.slice(i, i + 2)) : t));
 const tokens = memo((v) => new Set(words(v).filter((t) => (t.length > 2 || CJK.test(t)) && !STOP.has(t) && !/^\d+$/.test(t))));
@@ -171,7 +173,7 @@ export function similarity(a, b) {
 }
 
 // First words shared by many employers: "University of Oslo" is not "University of Bergen".
-const GENERIC = /^(the|universi\p{L}*|institut\p{L}*|college|school|ecole|hochschule|technische?|technical|laborato\p{L}*|labo?|cent(er|re|ro)|national\p{L}*|royal|max|paris|vrije|trinity|helmholtz|fraunhofer|leibniz|cnrs|inserm|dr|prof|group\p{L}*|hospital\p{L}*|hopital|chu|department|dept|saint|st|new|general|international|european)$/u;
+export const GENERIC = /^(the|uni|universi\p{L}*|institut\p{L}*|college|school|ecole|hochschule|technische?|technical|laborato\p{L}*|labo?|cent(er|re|ro)|national\p{L}*|royal|max|paris|vrije|trinity|helmholtz|fraunhofer|leibniz|cnrs|inserm|dr|prof|group\p{L}*|hospital\p{L}*|hopital|chu|department|dept|saint|st|new|general|international|european)$/u;
 const sameCompany = (a, b) => {
   const x = norm(a).split(' ')[0], y = norm(b).split(' ')[0];
   const enough = (n) => n.length >= (CJK.test(n) ? 2 : 3);
@@ -205,10 +207,26 @@ export function events(row, today = localDate()) {
     if (m[1] > today) continue;
     const text = m[3].replace(/[;.。]?\s*Link:\s.*$/i, '').trim().replace(/^[:;,\s]+/, '');
     if (!text) continue;
-    const type = eventType(text);
+    const type = eventType(text, /^(?:Evaluated|SKIP)$/.test(row.status));
     out.push({ date: m[1], time: m[2] || null, kind: EVENT_TYPES[type], type, sendAt: scheduledFor(text), text });
   }
-  return out;
+  return out.sort((a, b) => a.date.localeCompare(b.date)); // notes are not always written in order; the same day keeps its order
+}
+
+// Between the word and the date only words that belong there: "deadline unknown, start 2027-09-01" has no deadline.
+const DEADLINE_RE = /(?:(?<!\bno (?:fixed |common |official )?)deadline|closing date|apply (?:by|before)|date limite|bewerbungsfrist|bewerbungsschluss|(?<!(?:无|没有|未写|未公布)[^\s;；，。]{0,4})截止(?:日期|时间|日)?)((?:[\s:：=*_()[\]（）【]|\b(?:is|was|now|on|by|the|of|for|to|from|applications?|apply|extended|moved|changed|about|around|approx|ca|probably|est|de|des|du|le|la|au|candidatures?|ist|am|der|bis|verlängert|prolongée?)\b|[为是到至于约])*)(20\d\d-\d\d-\d\d)(?:\s*(?:to|until|au|bis|auf|at|→|->|至|到|改为|延至|延长至)\s*(20\d\d-\d\d-\d\d))?/gi;
+// "DDL: 2027-01-10" names the deadline; "DDL: 2026-12-14 开放" is the day applications open.
+const DDL_RE = /\bDDL\s*[:：=]?\s*(20\d\d-\d\d-\d\d)(?!\s*(?:\d{1,2}:\d\d)?\s*(?:开放|开始|起|opens?\b))|\[deadline (20\d\d-\d\d-\d\d)\]/gi;
+// The date can also come first: "2027-01-17 23:59 CET 截止".
+const DATE_FIRST_RE = /(20\d\d-\d\d-\d\d)(?:\s*\d{1,2}:\d\d)?(?:\s*[A-Z]{2,4})?(?:\s*[（(][^（）()]{0,20}[）)])?\s*(?:网上|注册|申请|提交|报名|内部|官网)*截止/g;
+const realDate = (v) => { const d = new Date(`${v}T00:00:00Z`); return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === v; };
+/** The application deadline written in the notes, e.g. "[deadline 2027-01-10]"; a labelled one goes first, the last one counts, and of "from A to B" it is B. */
+export function deadlineOf(notes) {
+  const text = String(notes || '');
+  const last = (re, pick) => [...text.matchAll(re)].map((m) => ({ at: m.index, date: pick(m) })).filter((d) => realDate(d.date));
+  const named = last(DDL_RE, (m) => m[1] || m[2]);
+  const found = named.length ? named : [...last(DEADLINE_RE, (m) => m[3] || m[2]), ...last(DATE_FIRST_RE, (m) => m[1])].sort((a, b) => a.at - b.at);
+  return found.at(-1)?.date || null;
 }
 
 /** Latest date in the row. Internal checks (audit notes, [bracketed] tags) are not activity. */

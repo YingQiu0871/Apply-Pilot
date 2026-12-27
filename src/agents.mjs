@@ -1,5 +1,5 @@
 // Which AI agent the user pairs with apply-pilot: Claude Code, Codex CLI,
-// DeepSeek, DeepSeek Harness or an OpenAI-compatible API. The choice is stored in APPLY_PILOT_HOME/agent.json. Background work
+// DeepSeek, DeepSeek Harness, opencode, the Claude API or an OpenAI-compatible API. The choice is stored in APPLY_PILOT_HOME/agent.json. Background work
 // goes through src/worker.mjs; this file only knows what is installed and chosen.
 import { spawn } from 'node:child_process';
 import { accessSync, constants, lstatSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -12,9 +12,20 @@ export const AGENTS = {
   // Background work calls the API; opencode is only the optional terminal session.
   deepseek: { label: 'DeepSeek', bin: 'opencode', keyEnv: 'DEEPSEEK_API_KEY', site: 'https://platform.deepseek.com', model: true },
   dsh: { label: 'DeepSeek Harness', bin: 'dsh', open: 'dsh web', site: 'https://deepseek-harness.github.io/deepseek-harness/' },
+  opencode: { label: 'opencode', bin: 'opencode', site: 'https://opencode.ai', model: true },
+  anthropic: { label: 'Claude API', keyEnv: 'ANTHROPIC_API_KEY', site: 'https://platform.claude.com', model: true },
   // Any server that speaks the OpenAI chat API: Ollama, LM Studio, OpenRouter, a company gateway.
   compatible: { label: 'OpenAI-compatible API', keyEnv: 'APPLY_PILOT_AI_KEY', keyOptional: true, endpoint: true, model: true, site: 'https://github.com/YingQiu0871/Apply-Pilot/blob/main/docs/harnesses.md' },
 };
+
+/** Addresses of services with an OpenAI-style API, offered to choose from. The user can type any other. */
+export const SERVICES = [
+  ['OpenAI', 'https://api.openai.com/v1'], ['Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'],
+  ['OpenRouter', 'https://openrouter.ai/api/v1'], ['Mistral', 'https://api.mistral.ai/v1'],
+  ['Kimi (Moonshot)', 'https://api.moonshot.cn/v1'], ['Qwen (Alibaba Cloud, China)', 'https://dashscope.aliyuncs.com/compatible-mode/v1'],
+  ['Qwen (Alibaba Cloud, international)', 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'], ['Volcengine Ark', 'https://ark.cn-beijing.volces.com/api/v3'],
+  ['SiliconFlow', 'https://api.siliconflow.cn/v1'], ['Ollama', 'http://localhost:11434/v1'], ['LM Studio', 'http://localhost:1234/v1'],
+].map(([name, url]) => ({ name, url }));
 
 /** Folders where installers put these programs without always adding them to PATH. */
 export function installDirs(bin, { env = process.env, platform = process.platform, home = homedir() } = {}) {
@@ -83,6 +94,12 @@ export function saveAgent(home, agent) {
   const old = readAgentState(home);
   writeState(home, { ...old, agent, verified: old.agent === agent ? old.verified : undefined });
   return agent;
+}
+/** The AI to go on with when the first one cannot answer; an empty value means none. */
+export function saveBackup(home, agent) {
+  if (agent && !AGENTS[agent]) throw new Error(`unknown agent "${agent}"`);
+  writeState(home, { ...readAgentState(home), backup: agent || undefined });
+  return agent || null;
 }
 export function markVerified(home, agent) {
   saveAgent(home, agent);
