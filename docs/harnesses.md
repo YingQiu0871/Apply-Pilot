@@ -40,4 +40,12 @@ Other providers work the same way:
 - `--provider ollama` needs no key.
 - `--base-url` points the call at any OpenAI-compatible endpoint.
 
+To use such an endpoint for the panel and `apply-pilot today`, set it once:
+
+```bash
+apply-pilot agent compatible --base-url http://localhost:11434/v1 --model qwen2.5:14b --test
+```
+
+If it needs a key, enter it on the panel's AI page or put `APPLY_PILOT_AI_KEY` in the data folder's `.env`.
+
 As an agent backend (opencode or similar with a DeepSeek model), give it `AGENTS.md` as its instructions file. It then uses the CLI exactly like Claude Code or Codex.

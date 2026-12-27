@@ -20,8 +20,9 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a.startsWith('--')) {
-      const [k, v] = a.slice(2).split('=');
-      opt[k] = v !== undefined ? v : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true);
+      const eq = a.indexOf('='); // only the first one: links contain more
+      const k = a.slice(2, eq < 0 ? undefined : eq);
+      opt[k] = eq >= 0 ? a.slice(eq + 1) : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true);
     } else pos.push(a);
   }
   return { pos, opt };
@@ -47,7 +48,9 @@ It holds profile.json, data/applications.md, inbox/, output/.
   eval prompt JD.txt                    print the scoring prompt for your agent to answer
   eval score ANSWER.json [--jd JD.txt]  weighted score from the agent's JSON answer
   eval run JD.txt [--provider deepseek|openai|openrouter|ollama|anthropic] [--model M] [--add]
-  agent [claude|codex|deepseek|dsh] [--test]   show or choose the AI agent; --test sends one short request
+  agent [claude|codex|deepseek|dsh|compatible] [--model M] [--base-url URL] [--test]
+                                        show or choose the AI agent; --test sends one short request.
+                                        compatible = any OpenAI-style API, e.g. Ollama at http://localhost:11434/v1
   prefill NUM [--next]                  open the application page and fill it from your answers; you submit.
                                         --next fills the page you moved to in the window that is still open
   mail [test]                           mailbox settings (set up in the panel), or one read-only connection test
@@ -120,6 +123,9 @@ async function main() {
       const { findBrowser } = await import('../src/browser.mjs');
       const browserFile = findBrowser();
       ok(Boolean(browserFile), browserFile ? `browser for JavaScript pages: ${browserFile}` : 'no Chrome or Edge found: pages that need JavaScript will be listed for you to open');
+      const { detectAgents, readAgent } = await import('../src/agents.mjs');
+      const chosen = detectAgents(home)[readAgent(home)];
+      ok(Boolean(chosen?.ready), chosen ? `AI agent: ${chosen.label} ${chosen.ready ? `(${chosen.cli || chosen.baseUrl || 'API key set'})` : 'is not installed or not set up'}` : 'no AI agent chosen: apply-pilot agent NAME --test');
       for (const k of ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']) if (process.env[k]) ok(true, `${k} set`);
       break;
     }
@@ -129,19 +135,25 @@ async function main() {
       break;
     }
     case 'agent': {
-      const { detectAgents, markVerified, readAgent, saveAgent } = await import('../src/agents.mjs');
+      const { clearVerified, detectAgents, markVerified, readAgent, saveAgent, saveAgentOptions } = await import('../src/agents.mjs');
       if (pos[0]) console.log(`selected ${saveAgent(home, pos[0])}`);
       const sel = readAgent(home);
+      if (opt.model !== undefined || opt['base-url'] !== undefined) {
+        if (!sel) throw new Error('choose an agent first');
+        const text = (v) => (v === true ? '' : v); // a bare --model goes back to the default
+        saveAgentOptions(home, sel, { model: text(opt.model), baseUrl: text(opt['base-url']) });
+      }
       if (opt.test) {
         if (!sel) throw new Error('choose an agent first');
         const { testAgent } = await import('../src/worker.mjs');
-        const r = await testAgent(sel);
+        const r = await testAgent(sel, { home });
         if (r.ok) markVerified(home, sel);
+        else if (['login', 'missing', 'model'].includes(r.reason)) clearVerified(home, sel);
         console.log(r.ok ? `${sel} answered in ${Math.round(r.ms / 1000)} s` : `${sel} failed (${r.reason}): ${r.detail}`);
         process.exitCode = r.ok ? 0 : 1;
       }
-      for (const a of Object.values(detectAgents())) {
-        console.log(`${a.id === sel ? '●' : '○'} ${a.label.padEnd(12)} ${a.ready ? 'ready' : 'not set up'}${a.cli ? `  cli: ${a.cli}` : ''}${a.apiKey === null ? '' : `  api key: ${a.apiKey ? 'set' : 'missing'}`}`);
+      for (const a of Object.values(detectAgents(home))) {
+        console.log(`${a.id === sel ? '●' : '○'} ${a.id.padEnd(10)} ${a.label.padEnd(21)} ${a.ready ? 'ready' : 'not set up'}${a.cli ? `  cli: ${a.cli}` : ''}${a.apiKey === null ? '' : `  api key: ${a.apiKey ? 'set' : a.keyOptional ? 'not set (optional)' : 'missing'}`}${a.baseUrl ? `  address: ${a.baseUrl}` : ''}${a.model ? `  model: ${a.model}` : ''}`);
       }
       break;
     }
@@ -191,7 +203,7 @@ async function main() {
       if (!agent) throw new Error('choose an AI agent first');
       const row = tracker().get(pos[0]);
       if (!row) throw new Error('prefill NUM: the application number from the tracker');
-      const r = await prefill({ home, profile, row, next: Boolean(opt.next), ask: (p) => askAgent(agent, p), log: console.log });
+      const r = await prefill({ home, profile, row, next: Boolean(opt.next), ask: (q) => askAgent(agent, q, { home }), log: console.log });
       console.log(JSON.stringify(r, null, 2));
       console.log('The window stays open: check every field, finish the rest and submit yourself.');
       break;
@@ -338,13 +350,24 @@ async function main() {
       break;
     }
     case 'import': {
-      if (!pos[0]) throw new Error('import PATH [--write] [--json]  (a file or a folder)');
+      if (!pos[0]) throw new Error('import PATH [--write] [--json] [--map "company=Firma,role=Titel"]  (a file or a folder)');
       const { previewImport, writeImport } = await import('../src/importer.mjs');
-      const pv = await previewImport(pos[0], p.tracker);
+      // --map "company=Firma,role=Titel": the user's own column names, for every table that has them.
+      let fixes = {};
+      if (opt.map) {
+        const wanted = Object.fromEntries(String(opt.map).split(',').map((x) => x.split('=').map((y) => y.trim())));
+        for (const t of (await previewImport(pos[0], p.tracker)).tables) {
+          const map = Object.fromEntries(Object.entries(wanted).map(([f, h]) => [f, t.headers.indexOf(h)]).filter(([, i]) => i >= 0));
+          if (Object.keys(map).length) fixes[t.key] = { map };
+        }
+        if (!Object.keys(fixes).length) throw new Error(`no table has these columns: ${Object.values(wanted).join(', ')}`);
+      }
+      const pv = await previewImport(pos[0], p.tracker, { fixes, home: p.home });
       if (opt.json) { console.log(JSON.stringify(pv, null, 2)); if (!opt.write) break; }
       else {
         console.log(`${pv.input}: ${pv.files} file(s) scanned, ${pv.sources.length} table(s) recognised`);
         for (const s of pv.sources) console.log(`  - ${s.file}${s.sheet ? ` › ${s.sheet}` : ''}: ${s.rows} rows  ${JSON.stringify(s.mapping)}`);
+        for (const t of pv.tables.filter((x) => !x.recognised)) console.log(`  ? ${t.key}: columns not recognised (${t.headers.filter(Boolean).join(', ')}); name them with --map "company=...,role=..."`);
         for (const e of pv.errors) console.log(`  ! ${e}`);
         console.log(`${pv.fresh.length} new, ${pv.duplicates.length} already in the tracker or repeated`);
         for (const r of pv.fresh.slice(0, 12)) console.log(`  + ${r.status.padEnd(9)} ${r.company} | ${r.role}`.slice(0, 150));
@@ -352,7 +375,7 @@ async function main() {
       }
       if (opt.write) {
         if (!existsSync(p.tracker)) tracker().save();
-        const nums = writeImport(pv, p.tracker);
+        const nums = writeImport(pv, p.tracker, { home: p.home });
         console.log(`imported ${nums.length} row(s)${nums.length ? ` as #${nums[0]}–#${nums.at(-1)}` : ''} into ${p.tracker}`);
       } else console.log('Preview only. Add --write to append the new rows to the tracker.');
       break;

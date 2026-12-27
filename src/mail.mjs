@@ -88,7 +88,8 @@ export const isNoise = (msg) => MAIL_NOISE.test(`${msg.from} ${msg.subject}`) ||
 
 /**
  * Fetch messages newer than the last check, read-only. `client` is an
- * ImapFlow-like object; tests pass a fake. Returns { messages, last }.
+ * ImapFlow-like object; tests pass a fake. The oldest come first, so nothing is
+ * passed over when more than `limit` wait. Returns { messages, last, waiting }.
  */
 export async function fetchRecent(client, { since, after = null, limit = 60 }) {
   const lock = await client.getMailboxLock('INBOX', { readOnly: true });
@@ -97,7 +98,9 @@ export async function fetchRecent(client, { since, after = null, limit = 60 }) {
     const uidvalidity = String(box.uidValidity);
     const sameBox = after && after.uidvalidity === uidvalidity;
     const uids = await client.search(sameBox ? { uid: `${after.uid + 1}:*` } : { since }, { uid: true });
-    const wanted = (uids || []).filter((u) => !sameBox || u > after.uid).slice(-limit);
+    const wanted = (uids || []).filter((u) => !sameBox || u > after.uid).sort((a, b) => a - b);
+    const waiting = Math.max(0, wanted.length - limit);
+    wanted.splice(limit);
     const messages = [];
     for (const uid of wanted) {
       const m = await client.fetchOne(String(uid), { envelope: true, source: true, headers: ['list-unsubscribe', 'auto-submitted', 'in-reply-to'] }, { uid: true });
@@ -105,7 +108,7 @@ export async function fetchRecent(client, { since, after = null, limit = 60 }) {
       messages.push({ uid, source: m.source, envelope: m.envelope, headers: String(m.headers || '') });
     }
     const last = wanted.length ? { uidvalidity, uid: Math.max(...wanted) } : (sameBox ? after : { uidvalidity, uid: after?.uid || 0 });
-    return { messages, last };
+    return { messages, last, waiting };
   } finally { lock.release(); }
 }
 

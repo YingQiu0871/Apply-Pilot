@@ -37,19 +37,38 @@ export function parseScore(raw) {
   return m[3] === '100' || v > 5 ? Math.round(v) : Math.round(v * 20);
 }
 
+/** Cells of a table line, as written. "\|" is a character inside a cell, and the last "|" may be missing. */
+function rawCells(line) {
+  const c = line.trim().split(/(?<!\\)\|/).map((x) => x.trim());
+  if (c.at(-1) !== '') c.push('');
+  return c;
+}
+
 function parseLine(line) {
-  const c = line.split('|').map((x) => x.trim());
+  const c = rawCells(line).map((x) => x.replace(/\\\|/g, '|'));
   return {
     num: Number(c[1]), date: c[2], company: c[3], role: c[4], score: c[5], status: c[6],
     pdf: c[7], report: c[8], notes: c[9] || '', url: c[10] || '',
+    extra: c.slice(11, -1), // columns of the user's own
   };
 }
 
 const formatLine = (r) => `| ${r.num} | ${cell(r.date)} | ${cell(r.company)} | ${cell(r.role)} | ${cell(r.score || '-')} | ${cell(r.status)} | ${cell(r.pdf || '-')} | ${cell(r.report || '-')} | ${cell(r.notes)} | ${cell(r.url || '-')} |`;
 
+/** Why a file cannot be written back without damage, or null: another encoding, or columns in another order. */
+export function trackerProblem(buf) {
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return 'it is not saved as UTF-8'; }
+  const heads = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('|'));
+  const old = HEADER.replace(' URL |', ''); // the layout before the URL column
+  const same = (a, b) => a.replace(/[\s*]+/g, '').toLowerCase().startsWith(b.replace(/\s+/g, '').toLowerCase());
+  return !heads.length || heads.some((h) => same(h, old)) ? null : 'its columns are not those of Apply-Pilot';
+}
+
 export class Tracker {
   constructor(file) {
     this.file = file;
+    this.problem = existsSync(file) ? trackerProblem(readFileSync(file)) : null;
     this.lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/) : ['# Applications Tracker', '', HEADER, RULE];
   }
 
@@ -67,7 +86,8 @@ export class Tracker {
 
   add(row) {
     const status = canonicalStatus(row.status) || 'Evaluated';
-    const full = { date: localDate(), score: '-', ...row, status, num: this.nextNumber() };
+    const full = { date: localDate(), score: '-', ...row, status, num: this.last ? this.last + 1 : this.nextNumber() };
+    this.last = full.num; // reading all rows again for every added one is slow in a large import
     while (this.lines.length && this.lines.at(-1) === '') this.lines.pop();
     this.lines.push(formatLine(full));
     return full;
@@ -79,18 +99,21 @@ export class Tracker {
     if (!canon) throw new Error(`unknown status "${status}" (use one of ${STATES.map((s) => s.id).join(', ')})`);
     const i = this.lines.findIndex((l) => new RegExp(`^\\| *${Number(num)} \\|`).test(l));
     if (i < 0) throw new Error(`row #${num} not found`);
-    const row = parseLine(this.lines[i]);
-    const before = row.status;
-    row.status = canon;
+    // Only the status and the notes change; every other cell stays exactly as it was written.
+    const c = rawCells(this.lines[i]);
+    while (c.length < 12) c.splice(-1, 0, c.length === 11 ? '-' : '');
+    const before = parseLine(this.lines[i]).status;
+    c[6] = canon;
     if (note) {
       const dated = /^20\d\d-\d\d-\d\d/.test(note.trim()) ? note.trim() : `${localDate()}: ${note.trim()}`;
-      row.notes = row.notes ? `${row.notes}; ${dated}` : dated;
+      c[9] = c[9] ? `${c[9]}; ${cell(dated)}` : cell(dated);
     }
-    this.lines[i] = formatLine(row);
-    return { before, after: canon, row };
+    this.lines[i] = `| ${c.slice(1, -1).join(' | ')} |`;
+    return { before, after: canon, row: parseLine(this.lines[i]) };
   }
 
   save() {
+    if (this.problem) throw new Error(`${this.file} was not changed: ${this.problem}. Import it into a new data folder instead`);
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
     writeFileSync(tmp, `${this.lines.join('\n').replace(/\n*$/, '')}\n`, 'utf8');
@@ -98,10 +121,21 @@ export class Tracker {
   }
 }
 
+/** A tracker this program can write back without loss: UTF-8, exactly our columns, no extra cells in any row. */
+export function isPlainTracker(file) {
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)); } catch { return false; }
+  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  return lines.filter((l) => l === HEADER).length === 1 && text.split(/\r?\n/).every((l) => !/^\s*\|\s*\d+\s*\|/.test(l) || (/^\| *\d+ \|/.test(l) && rawCells(l).length === 12));
+}
+
 // ---- derived views -------------------------------------------------------
 
 /** The posting's web address: the url column may be empty ("-") or carry a remark after the link. */
 export const linkOf = (row) => (String(row?.url || '').match(/https?:\/\/[^\s|]+/) || [''])[0].replace(/[;,.)]+$/, '');
+
+// Query parameters that name the posting itself; the rest is tracking or paging.
+const JOB_PARAM = /^(?:p|id|pid|jl)$|(?:^|_)jid$|job.?(?:ad.?)?(?:id|req)|req(?:uisition)?.?id|(?:vacancy|offer|offre|posting|position).?id|matricule|rmjob/i;
 
 export function normalizeUrl(raw) {
   const value = String(raw || '').match(/https?:\/\/[^\s|;)]+/i)?.[0] || '';
@@ -112,14 +146,21 @@ export function normalizeUrl(raw) {
     if (/linkedin\.com$/i.test(url.hostname) && li) return `linkedin#${li[1]}`;
     const jk = /indeed\./i.test(url.hostname) ? url.searchParams.get('jk') : null;
     if (jk) return `indeed#${jk}`;
+    // Some sites put the number in the query without a name: ?p203551
+    const own = [...url.searchParams].filter(([k, v]) => (v ? JOB_PARAM.test(k) : /^[a-z]?\d{4,}$/i.test(k))).map(([k, v]) => (v ? `${k}=${v}` : k)).sort().join('&');
     url.hash = ''; url.search = '';
-    return url.toString().replace(/\/$/, '').replace(/^https?:\/\/(www\.)?/, '').toLowerCase();
+    return `${url.toString().replace(/\/$/, '').replace(/^https?:\/\/(www\.)?/, '')}${own ? `?${own}` : ''}`.toLowerCase();
   } catch { return value.toLowerCase(); }
 }
 
-const norm = (v) => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// The same names are compared thousands of times in a large import.
+const memo = (fn) => { const seen = new Map(); return (v) => { const k = String(v || ''); let r = seen.get(k); if (r === undefined) { if (seen.size > 20000) seen.clear(); r = fn(k); seen.set(k, r); } return r; }; };
+export const norm = memo((v) => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim());
+const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
 const STOP = new Set(['stage', 'stagiaire', 'intern', 'internship', 'm2', 'mois', 'months', 'month', 'de', 'du', 'des', 'la', 'le', 'les', 'et', 'en', 'and', 'the', 'of', 'for', 'pour', 'h', 'f', 'x']);
-const tokens = (v) => new Set(norm(v).split(' ').filter((t) => t.length > 2 && !STOP.has(t) && !/^\d+$/.test(t)));
+// Chinese and Japanese have no spaces between words: compare pairs of characters instead.
+const words = (v) => norm(v).split(' ').flatMap((t) => (CJK.test(t) ? Array.from({ length: Math.max(1, t.length - 1) }, (_, i) => t.slice(i, i + 2)) : t));
+const tokens = memo((v) => new Set(words(v).filter((t) => (t.length > 2 || CJK.test(t)) && !STOP.has(t) && !/^\d+$/.test(t))));
 
 export function similarity(a, b) {
   const l = tokens(a), r = tokens(b);
@@ -129,9 +170,17 @@ export function similarity(a, b) {
   return Math.max(i / (l.size + r.size - i), (i / Math.min(l.size, r.size)) * 0.9);
 }
 
+// First words shared by many employers: "University of Oslo" is not "University of Bergen".
+const GENERIC = /^(the|universi\p{L}*|institut\p{L}*|college|school|ecole|hochschule|technische?|technical|laborato\p{L}*|labo?|cent(er|re|ro)|national\p{L}*|royal|max|paris|vrije|trinity|helmholtz|fraunhofer|leibniz|cnrs|inserm|dr|prof|group\p{L}*|hospital\p{L}*|hopital|chu|department|dept|saint|st|new|general|international|european)$/u;
 const sameCompany = (a, b) => {
   const x = norm(a).split(' ')[0], y = norm(b).split(' ')[0];
-  return x.length >= 3 && y.length >= 3 && (norm(a).includes(y) || norm(b).includes(x));
+  const enough = (n) => n.length >= (CJK.test(n) ? 2 : 3);
+  if (norm(a) && norm(a) === norm(b)) return true; // "KU Leuven": the first word is too short to go by
+  if (GENERIC.test(x) || GENERIC.test(y)) {
+    const [p, q] = [a, b].map((v) => norm(v).replace(/^\S+ ?/, (w) => (GENERIC.test(w.trim()) ? '' : w)));
+    return p && q ? similarity(p, q) >= 0.7 : x === y; // "CNRS" and "CNRS Lyon"
+  }
+  return enough(x) && enough(y) && (norm(a).includes(y) || norm(b).includes(x));
 };
 
 /** Existing rows that look like the same posting (URL first, then company + role). */

@@ -43,8 +43,10 @@ async function request(url, { method = 'GET', body, headers = {}, json = true, f
     method,
     headers: { 'user-agent': UA, accept: json ? 'application/json' : 'text/html,*/*', ...(body ? { 'content-type': 'application/json' } : {}), ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), ...headers },
     body: body ? JSON.stringify(body) : form ? new URLSearchParams(form).toString() : undefined,
+    signal: AbortSignal.timeout(30000), // one silent server must not hold up the whole scan
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (res.status === 204) return null; // France Travail: no results
   return json ? res.json() : res.text();
 }
 
@@ -158,8 +160,7 @@ async function francetravail(b) {
   const out = [];
   for (const motsCles of kwList(b, 'fr')) {
     const qs = new URLSearchParams({ motsCles, range: '0-149', ...Object.fromEntries(Object.entries(opts).map(([k, v]) => [k, String(v)])) });
-    let d;
-    try { d = await request(`https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?${qs}`, { headers: { authorization: `Bearer ${ftToken.value}` } }); } catch (e) { if (/HTTP 204/.test(e.message)) continue; throw e; }
+    const d = await request(`https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?${qs}`, { headers: { authorization: `Bearer ${ftToken.value}` } });
     for (const o of d?.resultats || []) out.push({ title: o.intitule, company: o.entreprise?.nom || 'France Travail', url: o.origineOffre?.urlOrigine || `https://candidat.francetravail.fr/offres/recherche/detail/${o.id}`, location: `${o.lieuTravail?.libelle || ''}, France`, posted: day(o.dateCreation) });
     await sleep(300);
   }

@@ -12,7 +12,8 @@ export const DEFAULTS = {
   output: 'output',
   followUp: { afterDays: 14, maxFollowUps: 1, skipAppliedBefore: null },
   scoring: { thresholds: { apply: 80, consider: 65 }, dimensions: [] },
-  filters: { excludeCompanies: [], excludeKeywords: [], requireKeywords: [] },
+  filters: { excludeCompanies: [], excludeKeywords: [], excludeLocations: [], requireKeywords: [] },
+  preferences: { likes: [], dislikes: [], locations: [] },
   writing: { bannedPhrases: [], forbiddenClaims: [], maxSemicolons: 0 },
   sources: {},
   daily: { evaluate: 10, followups: 5, letters: 3, mail: 40, browser: true },
@@ -64,12 +65,22 @@ function merge(base, extra) {
 }
 
 /** Load KEY=VALUE lines from APPLY_PILOT_HOME/.env without overriding the real environment. */
+// What came from a .env file, with the value the variable had before: another data folder
+// belongs to another setup, so its keys and mailbox must not carry over.
+const fromFile = new Map();
+function setEnv(name, value) {
+  if (!fromFile.has(name)) fromFile.set(name, process.env[name]);
+  process.env[name] = value;
+}
+
 export function loadEnv(home = homeDir()) {
+  for (const [name, before] of fromFile) { if (before === undefined) delete process.env[name]; else process.env[name] = before; }
+  fromFile.clear();
   const file = join(home, '.env');
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+    if (m && !(m[1] in process.env)) setEnv(m[1], m[2].replace(/^(['"])(.*)\1$/, '$2'));
   }
 }
 
@@ -81,7 +92,7 @@ export function saveEnv(home, name, value) {
   if (at >= 0) lines[at] = `${name}=${value}`; else lines.push(`${name}=${value}`);
   mkdirSync(home, { recursive: true });
   writeFileSync(file, `${lines.join('\n')}\n`);
-  process.env[name] = value;
+  setEnv(name, value);
 }
 
 export function loadProfile(home = homeDir()) {

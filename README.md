@@ -54,6 +54,23 @@ Apply-Pilot 是有独立窗口的应用，支持 Windows、macOS 和 Linux，不
 
 第一次打开时，应用会让你选择数据目录：新建一个，或者选择已有的目录。卸载时会保留数据目录。
 
+#### First-time setup · 首次设置
+
+A guide opens by itself. Everything except the folder can be skipped and changed later (Settings → Open the setup guide).
+
+第一次打开会自动进入引导。除了数据目录，每一步都可以跳过，以后随时能改（设置 → 打开新手引导）。
+
+| Step / 步骤 | What you do | 要做什么 |
+|---|---|---|
+| 1 | Check the installation and choose where your data is kept | 检查安装，选择数据存放位置 |
+| 2 | Start with an empty tracker, or import your own table (Excel, CSV, JSON, SQLite, Markdown) and say which column is which | 从空表开始，或导入自己的表格并指定各列含义 |
+| 3 | Choose the AI and test the connection | 选择搭配的 AI 并测试连接 |
+| 4 | Choose your CV file (PDF, Word, text) and check what was read from it | 选择简历文件，核对读出的经历 |
+| 5 | Fill in personal details for application forms | 填写个人信息，用于预填申请表 |
+| 6 | Say what you like, dislike and will not accept | 填写喜欢、不喜欢和坚决不要的 |
+| 7 | Turn on job sources | 开启岗位来源 |
+| 8 | Start the first search | 开始第一次搜索 |
+
 The app includes Electron, JSZip and ExcelJS. LinkedIn scanning needs Playwright and is only available in the source install below. 应用内置 Electron、JSZip 和 ExcelJS；领英扫描需要 Playwright，只能用下面的源码安装方式。
 
 ### From source (Windows, macOS, Linux) · 源码安装
@@ -63,6 +80,7 @@ git clone https://github.com/YingQiu0871/Apply-Pilot.git
 cd Apply-Pilot
 npm install
 npm link                          # puts `apply-pilot` on your PATH / 之后可以直接用 apply-pilot 命令
+npm start                         # opens the panel and the setup guide / 打开面板和新手引导
 npm install playwright exceljs    # optional: LinkedIn scan, Excel export / 可选：领英扫描、导出 Excel
 ```
 
@@ -130,12 +148,12 @@ DEEPSEEK_API_KEY=... apply-pilot eval run jd.txt --provider deepseek --add   # o
 |---|---|---|
 | `init`, `doctor` | create and check the data folder | 创建、检查数据目录 |
 | `ui`, `shortcut` | live dashboard and control panel; desktop launcher (Windows `.lnk`, macOS `.command`, Linux `.desktop`) | 实时看板和控制面板；桌面双击图标 |
-| `agent` | choose and test the AI agent: Claude Code, Codex CLI, DeepSeek, DeepSeek Harness | 选择并测试搭配的 AI 助手 |
+| `agent` | choose and test the AI agent: Claude Code, Codex CLI, DeepSeek, DeepSeek Harness or any OpenAI-compatible API | 选择并测试搭配的 AI 助手 |
 | `sources` | show job sources and test one | 查看岗位来源并测试 |
 | `mail` | mailbox settings and a read-only connection test | 邮箱设置与只读连接测试 |
 | `prefill NUM [--next]` | fill an application form from your answers, page by page, dropdowns included; you submit | 用你的答案预填申请表（含下拉框），可逐页填写，由你提交 |
 | `today [URL...]`, `review` | scan, evaluate and draft in one run, or evaluate the postings you pass; decide what comes back | 一次完成扫描、评估和起草，或只评估你给出的链接；审核结果 |
-| `import PATH` | read an existing database from a file or folder; preview first, `--write` appends new rows only | 从文件或文件夹读取已有数据；先预览，`--write` 只追加新行 |
+| `import PATH` | read an existing database from a file or folder; preview first, `--write` appends new rows only, `--map "company=Firma,role=Titel"` names your own columns | 从文件或文件夹读取已有数据；先预览，`--write` 只追加新行，`--map` 指定你自己的列名 |
 | `add`, `status`, `note`, `list` | the tracker `data/applications.md`, with duplicate detection; the panel does the same from the Applications page | 申请表，自动查重；面板的「申请」页也能新增、改状态、加备注 |
 | `followups` | rows due a follow-up, split by email and portal | 该跟进的申请，按邮件 / 招聘系统分组 |
 | `eval prompt / score / run` | rubric scoring with hard filters, by your agent or a model API | 按评分表打分，含硬性过滤；agent 或模型 API 均可 |
@@ -182,9 +200,9 @@ Windows 10/11、macOS、Linux 都能用（Node 20 以上），CI 在三个系统
 
 ## AI agents · AI 助手
 
-Choose Claude Code, Codex, DeepSeek or DeepSeek Harness once on the panel's AI page and pass the connection test. No prompts are needed after that: the Today page scans, evaluates postings, drafts follow-ups and cover letters for your best matches, reads replies in your mailbox and sorts them, prefills application forms from your prepared answers, and every result waits for your decision. It never submits an application or sends a message for you. A saved letter becomes .txt, .docx and, with Word or LibreOffice, .pdf. The AI runs without tools and only returns text, so Apply-Pilot does all reading and writing. Follow-ups are never sent for you: copy one or open it in your mail app, then log it. A posting you found yourself goes in the "Evaluate specific postings" box on the Today page (or `apply-pilot today URL`). From the command line: `apply-pilot agent claude|codex|deepseek|dsh --test`, `apply-pilot today`, `apply-pilot review`.
+Choose Claude Code, Codex, DeepSeek, DeepSeek Harness or an OpenAI-compatible API (Ollama, LM Studio, OpenRouter and others) once on the panel's AI page and pass the connection test. No prompts are needed after that: the Today page scans, evaluates postings, drafts follow-ups and cover letters for your best matches, reads replies in your mailbox and sorts them, prefills application forms from your prepared answers, and every result waits for your decision. It never submits an application or sends a message for you. A saved letter becomes .txt, .docx and, with Word or LibreOffice, .pdf. The AI runs without tools and only returns text, so Apply-Pilot does all reading and writing. Follow-ups are never sent for you: copy one or open it in your mail app, then log it. A posting you found yourself goes in the "Evaluate specific postings" box on the Today page (or `apply-pilot today URL`). From the command line: `apply-pilot agent claude|codex|deepseek|dsh|compatible --test`, `apply-pilot today`, `apply-pilot review`.
 
-在控制面板的「AI 助手」页选好 Claude Code、Codex、DeepSeek 或 DeepSeek Harness，并通过连接测试，之后就不用再写提示词：「今日工作」页会扫描岗位、评估匹配度、起草跟进，为高分岗位起草求职信，读取邮箱里的回信加以归类，并用你准备好的答案预填申请表，所有结果都由你决定。它绝不会替你提交申请或发送消息。保存求职信时会生成 .txt 和 .docx；装有 Word 或 LibreOffice 时还会生成 .pdf。AI 没有任何工具，只返回文字，读写文件都由 Apply-Pilot 完成。跟进邮件不会替你发送：你可以复制或在邮件软件中打开，发完再记录。自己找到的岗位，把链接粘贴到「今日工作」页的「评估指定岗位」框里（或运行 `apply-pilot today 链接`）。命令行：`apply-pilot agent claude|codex|deepseek|dsh --test`、`apply-pilot today`、`apply-pilot review`。
+在控制面板的「AI 助手」页选好 Claude Code、Codex、DeepSeek、DeepSeek Harness 或任何兼容 OpenAI 接口的服务（Ollama、LM Studio、OpenRouter 等），并通过连接测试，之后就不用再写提示词：「今日工作」页会扫描岗位、评估匹配度、起草跟进，为高分岗位起草求职信，读取邮箱里的回信加以归类，并用你准备好的答案预填申请表，所有结果都由你决定。它绝不会替你提交申请或发送消息。保存求职信时会生成 .txt 和 .docx；装有 Word 或 LibreOffice 时还会生成 .pdf。AI 没有任何工具，只返回文字，读写文件都由 Apply-Pilot 完成。跟进邮件不会替你发送：你可以复制或在邮件软件中打开，发完再记录。自己找到的岗位，把链接粘贴到「今日工作」页的「评估指定岗位」框里（或运行 `apply-pilot today 链接`）。命令行：`apply-pilot agent claude|codex|deepseek|dsh|compatible --test`、`apply-pilot today`、`apply-pilot review`。
 
 - [INSTALL_FOR_AI.md](INSTALL_FOR_AI.md): step-by-step setup for an agent / 给 agent 的分步安装指引
 - [AGENTS.md](AGENTS.md): rules for every agent / 所有 agent 必须遵守的规则

@@ -2,10 +2,10 @@
   "candidate": {
     "summary": "Master's student looking for a 6-month internship starting in early 2027. Replace this with your target in two or three sentences.",
     "facts": [
-      "Replace with facts you can prove, one per line, e.g. '6-month QC internship: HPLC, sample preparation, batch records'",
+      "Replace with facts you can prove, one per line, e.g. '3-month data internship: cleaned survey data in Python, wrote the weekly report'",
       "These are the only experiences the evaluator may count as strengths"
     ],
-    "languages": ["English (C1)", "French (A2)"]
+    "languages": ["English (C1)", "German (B1)"]
   },
   "scoring": {
     "dimensions": [
@@ -19,7 +19,7 @@
   },
   "filters": {
     "excludeCompanies": [],
-    "excludeKeywords": ["alternance", "apprenticeship", "unpaid 12 months"],
+    "excludeKeywords": [],
     "requireKeywords": []
   },
   "followUp": { "afterDays": 14, "maxFollowUps": 1, "skipAppliedBefore": null },

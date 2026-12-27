@@ -8,17 +8,20 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, watch } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homeSource, loadEnv, loadProfile, localDate, paths as pathsOf, saveEnv, saveHome } from '../config.mjs';
-import { initHome, inspectHome, suggestedHome, updateProfile } from '../home.mjs';
+import { initHome, inspectHome, keepCvFile, saveDetails, savePreferences, suggestedHome, updateProfile, useTracker } from '../home.mjs';
+import { readCv } from '../cv.mjs';
 import { channelOf, followUpStatus } from '../followups.mjs';
 import { stageOf } from '../events.mjs';
 import { STATES, Tracker, events, findDuplicates, lastActivity, linkOf, parseScore } from '../tracker.mjs';
-import { AGENTS, detectAgents, launchInteractive, markVerified, readAgent, readAgentState, saveAgent } from '../agents.mjs';
-import { pickUrls, profilePrompt, runToday, setupState, validateProfileDraft } from '../daily.mjs';
-import { clearLogins, openLogin, readSites, removeSite } from '../browser.mjs';
+import { AGENTS, clearVerified, detectAgents, launchInteractive, markVerified, readAgent, readAgentState, saveAgent, saveAgentOptions } from '../agents.mjs';
+import { pickUrls, profilePrompt, redactContacts, runToday, setupState, validateProfileDraft } from '../daily.mjs';
+import { clearLogins, findBrowser, openLogin, readSites, removeSite } from '../browser.mjs';
 import { ANSWER_KEYS, prefill, readAnswers, saveAnswers } from '../forms.mjs';
 import { saveLetter } from '../letters.mjs';
 import { MAIL_KEYS, PROVIDERS as MAIL_PROVIDERS, mailState, openImap, saveMailSettings, testMail } from '../mail.mjs';
@@ -55,6 +58,13 @@ function openFolder(dir) {
 
 // In the desktop window process.execPath is Electron, which runs scripts only with this set.
 const SELF_ENV = process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {};
+
+const sameFolder = (a, b) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b));
+
+/** The data folder of the panel already on a port, or null when it is not one of ours. */
+async function otherPanel(port) {
+  try { return (await (await fetch(`http://127.0.0.1:${port}/api/data`, { signal: AbortSignal.timeout(4000) })).json()).home?.path || null; } catch { return null; }
+}
 
 /** anyPort takes a free port when this one is busy; onListen gets { port, running() }. */
 export function serve({ home, port = 4321, host = '127.0.0.1', open = false, anyPort = false, onListen }) {
@@ -95,6 +105,7 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
         clearTimeout(timer);
         timer = setTimeout(() => push('changed', {}), 300);
       });
+      watcher.on('error', () => {}); // the folder was moved or deleted; the panel stays up
     }
   };
   use(resolve(home));
@@ -104,26 +115,32 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     if (!path) throw new Error('enter a folder path');
     const info = inspectHome(path);
     if (info.isFile) throw new Error(`${info.home} is a file, not a folder`);
+    if (info.problem) throw new Error(`the tracker in this folder cannot be used as it is: ${info.problem}. Choose a new folder and import the file there`);
     const created = !info.hasProfile && !info.hasTracker;
     if (created && !create) throw new Error(`no Apply-Pilot data in ${info.home}`);
     if (created) initHome(info.home);
     saveHome(info.home);
+    pendingCv = null; dropUpload(); // files picked for the previous folder
     use(info.home);
-    agents = detectAgents();
+    agents = detectAgents(paths.home);
     push('changed', {});
     return { ok: true, home: info.home, created, envOverride: Boolean(process.env.APPLY_PILOT_HOME) && resolve(process.env.APPLY_PILOT_HOME) !== info.home };
   };
 
   let running = null;
   let lastRun = null;
-  let agents = detectAgents();
+  let agents = detectAgents(paths.home);
+  // Why the chosen AI cannot be used right now; null when it can. Installs and removals are noticed here.
+  const agentProblem = (agent) => {
+    if (!agent) return 'choose an AI agent first';
+    agents = detectAgents(paths.home);
+    return agents[agent]?.ready ? null : `${AGENTS[agent]?.label || agent} is not installed or not set up; see the AI page`;
+  };
   const log = (text) => push('log', { text });
   const cli = (args) => new Promise((done) => {
     const child = spawn(process.execPath, [CLI, ...args], { cwd: paths.home, env: { ...process.env, ...SELF_ENV, APPLY_PILOT_HOME: paths.home }, windowsHide: true });
-    child.on('error', (e) => log(`! ${e.message}`));
-    const line = (chunk) => String(chunk).split(/\r?\n/).filter(Boolean).forEach(log);
-    child.stdout.on('data', line);
-    child.stderr.on('data', line);
+    child.on('error', (e) => { log(`! ${e.message}`); done(1); }); // no close event follows a failed start
+    for (const stream of [child.stdout, child.stderr]) createInterface({ input: stream }).on('line', (l) => { if (l) log(l); });
     child.on('close', done);
   });
   const begin = (label) => { running = label; push('task', { state: 'start', task: label, at: new Date().toISOString() }); };
@@ -132,7 +149,8 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     if (running) return { ok: false, error: `"${running}" is still running` };
     if (WORK[id]) {
       const agent = readAgent(paths.home);
-      if (!agent) return { ok: false, error: 'choose an AI agent first' };
+      const problem = agentProblem(agent);
+      if (problem) return { ok: false, error: problem };
       if (id === 'evaluate' && urls.length && !pickUrls(urls.join('\n')).length) return { ok: false, error: 'paste one http(s) link per line' };
       begin(id);
       profile = loadProfile(paths.home);
@@ -159,8 +177,11 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
   const testConnection = async ({ agent }) => {
     if (running) return { ok: false, reason: 'busy', detail: `"${running}" is still running` };
     begin('connection test');
-    const res = await testAgent(agent);
+    let res;
+    try { res = await testAgent(agent, { home: paths.home }); } catch (e) { res = { ok: false, reason: 'other', detail: e.message }; }
     if (res.ok) markVerified(paths.home, agent);
+    else if (['login', 'missing', 'model'].includes(res.reason)) clearVerified(paths.home, agent);
+    agents = detectAgents(paths.home);
     finish('connection test', res.ok ? 0 : 1);
     return res;
   };
@@ -170,8 +191,14 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     const value = String(key || '').trim();
     if (!/^[\x21-\x7e]{8,300}$/.test(value)) throw new Error('that does not look like an API key');
     saveEnv(paths.home, name, value);
-    agents = detectAgents();
+    clearVerified(paths.home, agent);
+    agents = detectAgents(paths.home);
     return { ok: true };
+  };
+  const saveOptions = ({ agent, model, baseUrl }) => {
+    const options = saveAgentOptions(paths.home, agent, { model, baseUrl });
+    agents = detectAgents(paths.home);
+    return { ok: true, options };
   };
   const saveSourceKey = ({ id, name, key }) => {
     if (!SOURCES[id]?.keys.includes(name)) throw new Error('this source has no such key');
@@ -212,12 +239,13 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
   const runPrefill = ({ num, next }) => {
     if (running) return { ok: false, error: `"${running}" is still running` };
     const agent = readAgent(paths.home);
-    if (!agent) return { ok: false, error: 'choose an AI agent first' };
+    const problem = agentProblem(agent);
+    if (problem) return { ok: false, error: problem };
     const row = new Tracker(trackerFile).get(num);
     if (!row) return { ok: false, error: `no application #${num}` };
     begin('prefill');
     log(`$ prefill #${row.num} ${row.company}`);
-    prefill({ home: paths.home, profile, row, next: Boolean(next), ask: (p) => askAgent(agent, p), log })
+    prefill({ home: paths.home, profile, row, next: Boolean(next), ask: (p) => askAgent(agent, p, { home: paths.home }), log })
       .then((r) => { lastPrefill = { num: row.num, ...r, at: new Date().toISOString() }; finish('prefill', 0); push('changed', {}); })
       .catch((e) => { log(`! ${e.message}`); lastPrefill = { num: row.num, error: e.message, at: new Date().toISOString() }; finish('prefill', 1); push('changed', {}); });
     return { ok: true };
@@ -238,21 +266,50 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     const cv = String(text || '').trim();
     if (cv.length < 200) throw new Error('paste the full text of your CV');
     const agent = readAgent(paths.home);
-    if (!agent) throw new Error('choose an AI agent first');
+    const problem = agentProblem(agent);
+    if (problem) throw new Error(problem);
     if (running) throw new Error(`"${running}" is still running`);
     begin('read CV');
-    try { return { ok: true, draft: await askJson((p) => askAgent(agent, p), profilePrompt(cv), validateProfileDraft) }; }
+    try { return { ok: true, removed: redactContacts(cv).removed, draft: await askJson((p) => askAgent(agent, p, { home: paths.home }), profilePrompt(cv), validateProfileDraft) }; }
     finally { finish('read CV', 0); }
   };
   const saveProfile = (body) => {
     const lines = (v) => (Array.isArray(v) ? v : String(v || '').split(/\r?\n/)).map((s) => String(s).trim()).filter(Boolean);
     const facts = lines(body.facts);
     if (!String(body.summary || '').trim() || !facts.length) throw new Error('summary and facts are required');
+    if (body.cvFile && pendingCv) { keepCvFile(paths.home, pendingCv.name, pendingCv.data); pendingCv = null; }
     updateProfile(paths.home, { summary: String(body.summary).trim(), facts, languages: lines(body.languages), keywords: lines(body.keywords), cv: body.cv });
     use(paths.home);
     push('changed', {});
     return { ok: true };
   };
+
+  // ---- files the user picks in the page: they arrive as base64 and are only kept when the user saves.
+  let pendingCv = null, uploadDir = null;
+  const fileOf = ({ name, data }) => {
+    const buf = Buffer.from(String(data || ''), 'base64');
+    if (!name || !buf.length) throw new Error('the file is empty');
+    return { name: basename(String(name).replace(/\\/g, '/')), data: buf };
+  };
+  const loadCv = async (body) => {
+    const file = fileOf(body);
+    const res = await readCv(file.name, file.data);
+    pendingCv = file;
+    return { ok: true, name: file.name, ...res };
+  };
+  const dropUpload = () => { if (uploadDir) rmSync(uploadDir, { recursive: true, force: true }); uploadDir = null; };
+  process.once('exit', dropUpload);
+  const uploadTable = (body) => {
+    const file = fileOf(body);
+    dropUpload();
+    uploadDir = mkdtempSync(join(tmpdir(), 'apply-pilot-import-'));
+    const path = join(uploadDir, file.name);
+    writeFileSync(path, file.data);
+    return { ok: true, path };
+  };
+  const reload = () => { use(paths.home); push('changed', {}); return { ok: true }; };
+  const env = { version: JSON.parse(readFileSync(join(HERE, '..', '..', 'package.json'), 'utf8')).version, node: process.versions.node, platform: process.platform, desktop: Boolean(process.versions.electron), browser: Boolean(findBrowser()) };
+  const preferences = () => ({ ...profile.preferences, excludeCompanies: profile.filters.excludeCompanies, excludeLocations: profile.filters.excludeLocations, excludeKeywords: profile.filters.excludeKeywords, forbiddenClaims: profile.writing.forbiddenClaims, dimensions: (profile.scoring.dimensions || []).map(({ id, label, weight }) => ({ id, label, weight })) });
 
   const latestInbox = () => {
     if (!existsSync(paths.inbox)) return [];
@@ -261,19 +318,21 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
       .map(({ file, mtime }) => ({ file, at: new Date(mtime).toISOString() }));
   };
 
+  // Another site can point its own name at this computer; its pages must not read the tracker.
+  const localHost = (req) => new RegExp(`^(localhost|127\\.0\\.0\\.1):${port}$`).test(String(req.headers.host || ''));
   const allowed = (req) => {
-    const hostHeader = String(req.headers.host || '');
     const origin = String(req.headers.origin || '');
-    const local = new RegExp(`^(localhost|127\\.0\\.0\\.1):${port}$`);
-    return local.test(hostHeader) && (!origin || new RegExp(`^http://(localhost|127\\.0\\.0\\.1):${port}$`).test(origin)) && req.headers['x-token'] === token;
+    return localHost(req) && (!origin || new RegExp(`^http://(localhost|127\\.0\\.0\\.1):${port}$`).test(origin)) && req.headers['x-token'] === token;
   };
 
   const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 
   const server = createServer((req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    if (!localHost(req)) return json(res, 403, { ok: false, error: 'forbidden' });
+    let pathname;
+    try { ({ pathname } = new URL(req.url, 'http://localhost')); } catch { return json(res, 400, { ok: false, error: 'bad request' }); }
     if (pathname === '/api/data') {
-      try { json(res, 200, { generated: new Date().toISOString(), home: homeInfo(), followUpDays: profile.followUp.afterDays, rows: data(), running, inbox: latestInbox(), tasks: Object.keys(TASKS), agents, agent: readAgent(paths.home), review: queue().pending(), sources: sourceState(profile), sites: readSites(paths.home), mail: { ...mailState(paths.home), providers: Object.entries(MAIL_PROVIDERS).map(([id, p]) => ({ id, label: p.label, host: p.host, help: p.help })) }, lastRun, lastPrefill, answers: readAnswers(paths.home), answerKeys: ANSWER_KEYS, ready: setupState(profile, readAgentState(paths.home)), candidate: { summary: profile.candidate?.summary || '', facts: profile.candidate?.facts || [], languages: profile.candidate?.languages || [] } }); }
+      try { json(res, 200, { generated: new Date().toISOString(), home: homeInfo(), env, preferences: preferences(), tracker: { path: trackerFile, own: trackerFile === join(paths.home, 'data', 'applications.md') }, followUpDays: profile.followUp.afterDays, rows: data(), running, inbox: latestInbox(), tasks: Object.keys(TASKS), agents, agent: readAgent(paths.home), review: queue().pending(), sources: sourceState(profile), sites: readSites(paths.home), mail: { ...mailState(paths.home), providers: Object.entries(MAIL_PROVIDERS).map(([id, p]) => ({ id, label: p.label, host: p.host, help: p.help })) }, lastRun, lastPrefill, answers: readAnswers(paths.home), answerKeys: ANSWER_KEYS, ready: setupState(profile, { ...readAgentState(paths.home), available: Boolean(agents[readAgent(paths.home)]?.ready) }), candidate: { summary: profile.candidate?.summary || '', facts: profile.candidate?.facts || [], languages: profile.candidate?.languages || [], name: profile.candidate?.name || '' } }); }
       catch (err) { res.writeHead(500).end(String(err)); }
       return;
     }
@@ -286,10 +345,12 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
     }
     if (pathname.startsWith('/api/') && req.method === 'POST') {
       if (!allowed(req)) return json(res, 403, { ok: false, error: 'forbidden' });
-      const withBody = (fn, limit = 1e4) => {
-        let body = '';
-        req.on('data', (c) => { body += c; if (body.length > limit) req.destroy(); });
-        req.on('end', async () => { try { json(res, 200, await fn(JSON.parse(body || '{}'))); } catch (e) { json(res, 400, { ok: false, error: e.message || 'bad request' }); } });
+      const withBody = (fn, limit = 6e4) => {
+        const chunks = [];
+        let size = 0;
+        req.on('data', (c) => { chunks.push(c); size += c.length; if (size > limit) req.destroy(); });
+        // Joined before decoding: a character can be split over two chunks.
+        req.on('end', async () => { try { json(res, 200, await fn(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'))); } catch (e) { json(res, 400, { ok: false, error: e.message || 'bad request' }); } });
       };
       if (pathname === '/api/run') return withBody((b) => runTask(b.task, Array.isArray(b.urls) ? b.urls.map(String) : pickUrls(b.urls)));
       if (pathname === '/api/home/check') return withBody((b) => ({ ok: true, ...inspectHome(b.path || '') }));
@@ -298,31 +359,40 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
       if (pathname === '/api/agent/launch') return withBody((b) => ({ ok: launchInteractive(b.agent, { home: paths.home }) }));
       if (pathname === '/api/agent/test') return withBody(testConnection);
       if (pathname === '/api/agent/key') return withBody(saveKey);
+      if (pathname === '/api/agent/options') return withBody(saveOptions);
       if (pathname === '/api/login/open') return withBody(({ url }) => ({ ok: true, ...openLogin(paths.home, url) }));
       if (pathname === '/api/login/remove') return withBody(({ site }) => { removeSite(paths.home, site); return { ok: true }; });
       if (pathname === '/api/login/clear') return withBody(() => { clearLogins(paths.home); return { ok: true }; });
       if (pathname === '/api/prefill') return withBody(runPrefill);
       if (pathname === '/api/row/update') return withBody(updateRow);
       if (pathname === '/api/row/add') return withBody(addRow);
-      if (pathname === '/api/answers') return withBody(putAnswers, 5e4);
+      if (pathname === '/api/answers') return withBody(putAnswers, 1.5e5);
       if (pathname === '/api/mail/save') return withBody(saveMail);
       if (pathname === '/api/mail/test') return withBody(() => testMail(paths.home, openImap));
       if (pathname === '/api/source/key') return withBody(saveSourceKey);
       if (pathname === '/api/source/save') return withBody(saveSource);
       if (pathname === '/api/source/test') return withBody(({ id }) => testSource(profile, id));
       if (pathname === '/api/review/decide') return withBody(decide);
-      if (pathname === '/api/profile/draft') return withBody(draftProfile, 2e5);
-      if (pathname === '/api/profile/save') return withBody(saveProfile, 2e5);
+      if (pathname === '/api/profile/draft') return withBody(draftProfile, 6e5);
+      if (pathname === '/api/profile/redact') return withBody(({ text }) => ({ ok: true, ...redactContacts(String(text || '')) }), 6e5);
+      if (pathname === '/api/profile/save') return withBody(saveProfile, 6e5);
+      if (pathname === '/api/profile/preferences') return withBody((b) => { savePreferences(paths.home, b); return reload(); }, 1e5);
+      if (pathname === '/api/profile/details') return withBody((b) => { saveDetails(paths.home, b); return reload(); }, 1e5);
+      if (pathname === '/api/cv/read') return withBody(loadCv, 2e7);
+      if (pathname === '/api/import/upload') return withBody(uploadTable, 4e7);
+      if (pathname === '/api/tracker/use') return withBody(({ path }) => { if (running) throw new Error(`"${running}" is still running`); useTracker(paths.home, path || null); return reload(); });
       if (pathname === '/api/import/preview' || pathname === '/api/import/write') {
-        return withBody(async ({ path }) => {
+        return withBody(async ({ path, fixes, all }) => {
           if (!path) throw new Error('enter a file or folder path');
+          const brief = ({ company, role, matches, matchRole }) => ({ company, role, matches, matchRole });
           const { previewImport, writeImport } = await import('../importer.mjs');
-          const pv = await previewImport(path, trackerFile);
-          const added = pathname.endsWith('/write') ? writeImport(pv, trackerFile) : null;
-          return { ok: true, input: pv.input, files: pv.files, sources: pv.sources, errors: pv.errors, fresh: pv.fresh.length, duplicates: pv.duplicates.length, sample: pv.fresh.slice(0, 40), added };
+          const pv = await previewImport(path, trackerFile, { fixes: fixes || {}, home: paths.home, all: all === true });
+          const added = pathname.endsWith('/write') ? writeImport(pv, trackerFile, { home: paths.home }) : null;
+          if (added) { if (uploadDir && resolve(path).startsWith(uploadDir)) dropUpload(); push('changed', {}); }
+          return { ok: true, input: pv.input, files: pv.files, sources: pv.sources, tables: pv.tables, errors: pv.errors, fresh: pv.fresh.length, duplicates: pv.duplicates.length, skipped: pv.duplicates.slice(0, 200).map(brief), similar: pv.similar.slice(0, 200).map(brief), similarCount: pv.similar.length, sample: pv.fresh.slice(0, 40), added };
         });
       }
-      if (pathname === '/api/agent/refresh') { agents = detectAgents(); return json(res, 200, { ok: true, agents }); }
+      if (pathname === '/api/agent/refresh') { agents = detectAgents(paths.home); return json(res, 200, { ok: true, agents }); }
       if (pathname === '/api/open-data') { mkdirSync(paths.home, { recursive: true }); openFolder(paths.home); return json(res, 200, { ok: true }); }
       if (pathname === '/api/quit') { json(res, 200, { ok: true }); setTimeout(() => process.exit(0), 200); return; }
       return json(res, 404, { ok: false });
@@ -343,9 +413,16 @@ export function serve({ home, port = 4321, host = '127.0.0.1', open = false, any
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE' && anyPort) server.listen(0, host);
     else if (err.code === 'EADDRINUSE') {
-      console.log(`port ${port} is already in use: Apply-Pilot is probably running, opening it`);
-      if (open) openInBrowser(`http://localhost:${port}`);
-      setTimeout(() => process.exit(0), 500);
+      // The panel on this port may belong to another data folder: opening it would show the wrong tracker.
+      otherPanel(port).then((other) => {
+        if (other && !sameFolder(other, paths.home)) {
+          console.log(`port ${port} shows ${other}; using a free port for ${paths.home}`);
+          return server.listen(0, host);
+        }
+        console.log(other ? `Apply-Pilot is already running on port ${port}, opening it` : `port ${port} is already in use by another program or an older panel, opening it`);
+        if (open) openInBrowser(`http://localhost:${port}`);
+        setTimeout(() => process.exit(0), 500);
+      });
     } else throw err;
   });
   server.listen(port, host);

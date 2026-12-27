@@ -1,6 +1,6 @@
 {
   "name": "apply-pilot",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "A local, agent-agnostic job and internship application pipeline: scan, deduplicate, score, track, follow up, draft and review letters, sort replies. Works with Claude Code, Codex, DeepSeek and any OpenAI-compatible model.",
   "type": "module",
   "bin": {
@@ -28,7 +28,8 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node --test test/core.test.mjs test/work.test.mjs",
+    "test": "node --test test/core.test.mjs test/work.test.mjs test/agents.test.mjs test/setup.test.mjs test/adapt.test.mjs test/review.test.mjs",
+    "start": "node bin/apply-pilot.mjs ui --open",
     "ui": "node bin/apply-pilot.mjs ui",
     "build:icons": "node scripts/build-icons.mjs && python scripts/make-installer-bitmaps.py",
     "build:msi": "node scripts/build-msi.mjs",
@@ -41,7 +42,8 @@
   "dependencies": {
     "imapflow": "^2.10.0",
     "jszip": "^3.10.1",
-    "mailparser": "^3.14.1"
+    "mailparser": "^3.14.1",
+    "unpdf": "~1.6.2"
   },
   "optionalDependencies": {
     "exceljs": "^4.4.0",

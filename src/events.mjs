@@ -11,7 +11,7 @@ export const EVENT_TYPES = {
   positive: 'reply', request: 'reply', pending: 'reply', reply: 'reply',
   invite: 'interview', held: 'interview',
   offer: 'offer',
-  filled: 'rejected', afterinterview: 'rejected', rejected: 'rejected',
+  filled: 'rejected', afterinterview: 'rejected', ghosted: 'rejected', rejected: 'rejected',
   prep: 'note', evaluation: 'note', audit: 'note', note: 'note',
 };
 
@@ -19,8 +19,9 @@ export const EVENT_TYPES = {
 const NEGATED = /\b(?:not|never)\s+(?:yet\s+)?(?:applied|submitted|sent|replied)\b|\bno\s+(?:further\s+|new\s+)?(?:recruiter\s+)?(?:follow-?ups?|repl(?:y|ies)|responses?|rejection\s+emails?|corrections?)\b|\balready\s+applied\b|未投递|未提交|未发送|尚未(?:投递|提交|发送)/gi;
 
 // Checked in order on one piece of text; the first match wins.
-const REJECTED = /\breject|not retained|non retenue|not selected|not progressed|\bregret|already filled|(?:position|place|post[ei]|poste)s?\b.{0,40}\b(?:filled|closed|pourvu)|has been filled|cannot host|full capacity|unable to offer|(?:another|other) (?:candidate|student)|higher-ranked|priority to candidates|not .{0,20}moving forward|\babsage\b|未被保留|未获保留|未进入下一轮|招满|拒|未录用/i;
+const REJECTED = /\breject|not retained|non retenue|not selected|not progressed|\bregret|already filled|(?:position|place|post[ei]|poste)s?\b.{0,40}\b(?:filled|closed|pourvu)|has been filled|cannot host|full capacity|unable to offer|(?:another|other) (?:candidate|student)|higher-ranked|priority to candidates|not .{0,20}moving forward|\babsage\b|\bghosted\b|\bsilent rejection\b|未被保留|未获保留|未进入下一轮|招满|拒|未录用/i;
 const FILLED = /filled|\bclosed\b|cannot host|full capacity|pourvu|招满/i;
+const GHOSTED = /\bghosted\b|\bsilent rejection\b|默拒/i;
 const RULES = [
   ['offer', /\boffer (?:received|accepted|extended)\b|\boffered (?:me )?(?:the|a) (?:internship|position|place)\b|录用通知|已录用|被录用|收到 ?offer/i],
   ['autoreply', /auto-?reply|automatic reply|自动回复/i],
@@ -49,7 +50,7 @@ export function eventType(text) {
   const raw = String(text || '').trim();
   if (/^(?:audit|correction)\b/i.test(raw)) return 'audit';
   const clean = raw.replace(NEGATED, ' ').replace(/\[[^\]]*\]/g, ' ').trim();
-  if (REJECTED.test(clean)) return /\binterview|面试/i.test(clean) ? 'afterinterview' : FILLED.test(clean) ? 'filled' : 'rejected';
+  if (REJECTED.test(clean)) return /\binterview|面试/i.test(clean) ? 'afterinterview' : GHOSTED.test(clean) ? 'ghosted' : FILLED.test(clean) ? 'filled' : 'rejected';
   const opening = clean.split(/[;；。]|\.\s/)[0];
   return firstMatch(RULES, opening) || firstMatch(RULES, clean) || firstMatch(WEAK_RULES, clean) || 'note';
 }
@@ -70,7 +71,7 @@ export const STAGES = {
   Applied: ['queued', 'followedup', 'acknowledged', 'byemail', 'outreached', 'byportal', 'channelunknown'],
   Responded: ['meeting', 'positive', 'request', 'pending', 'answered'],
   Interview: ['interviewupcoming', 'interviewdone'],
-  Rejected: ['afterinterview', 'filled', 'closed'],
+  Rejected: ['afterinterview', 'filled', 'ghosted', 'closed'],
 };
 
 const lastOf = (evs, types) => evs.filter((e) => types.includes(e.type)).at(-1);
@@ -98,6 +99,7 @@ export function stageOf(row, evs, { score = null, thresholds = {}, channel = nul
     case 'Interview':
       return lastOf(evs, ['invite', 'held'])?.type === 'held' ? 'interviewdone' : 'interviewupcoming';
     case 'Rejected':
+      if (has('ghosted')) return 'ghosted';
       if (has('held', 'invite', 'afterinterview')) return 'afterinterview';
       return has('filled') ? 'filled' : 'closed';
     default:

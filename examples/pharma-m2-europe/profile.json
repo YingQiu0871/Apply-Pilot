@@ -2,11 +2,11 @@
   "candidate": {
     "summary": "Pharmacy M2 student (drug and health product development) looking for a 6-month formulation, drug-delivery or analytical internship in France or continental Europe, starting January to March 2027, English working language preferred.",
     "facts": [
-      "Example only, replace with your own: 4-month formulation internship, wet granulation and tablet compression",
-      "Example only: 6-month quality-control internship with HPLC and dissolution testing",
-      "Example only: undergraduate project with LC-MS and statistics in R"
+      "Example only, replace with your own: 3-month community pharmacy placement, compounding of creams and capsules",
+      "Example only: 8-week laboratory placement, stability samples and UV-Vis measurements",
+      "Example only: group project on emulsion stability, results analysed in Python"
     ],
-    "languages": ["English (fluent)", "French (A2)"]
+    "languages": ["English (C1)", "French (B2)"]
   },
   "scoring": {
     "dimensions": [
@@ -27,8 +27,8 @@
   },
   "followUp": { "afterDays": 14, "maxFollowUps": 1, "skipAppliedBefore": null },
   "writing": {
-    "bannedPhrases": ["fluent in French", "courant en français"],
-    "forbiddenClaims": ["flow cytometry", "ELISA"],
+    "bannedPhrases": ["bilingual French", "bilingue français"],
+    "forbiddenClaims": ["electron microscopy", "animal studies"],
     "maxSemicolons": 0
   },
   "sources": {

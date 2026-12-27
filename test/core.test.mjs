@@ -39,12 +39,12 @@ test('setStatus rejects unknown states and missing rows', () => {
 
 test('duplicates are found by LinkedIn id and by company + role', () => {
   const rows = [
-    { num: 1, company: 'Sanofi – Vitry', role: 'stage 6 mois purification anticorps', url: 'https://fr.linkedin.com/jobs/view/stage-x-1000000002', notes: '' },
+    { num: 1, company: 'Novapharm – Lyon', role: 'stage 6 mois purification anticorps', url: 'https://fr.linkedin.com/jobs/view/stage-x-1000000002', notes: '' },
   ];
   assert.equal(normalizeUrl('https://www.linkedin.com/jobs/view/1000000002/?ref=x'), 'linkedin#1000000002');
   assert.equal(findDuplicates(rows, { url: 'https://www.linkedin.com/jobs/view/1000000002/' }).length, 1);
-  assert.equal(findDuplicates(rows, { company: 'Sanofi', role: 'Stage purification anticorps (6 mois)' }).length, 1);
-  assert.equal(findDuplicates(rows, { company: 'Danone', role: 'purification anticorps' }).length, 0);
+  assert.equal(findDuplicates(rows, { company: 'Novapharm', role: 'Stage purification anticorps (6 mois)' }).length, 1);
+  assert.equal(findDuplicates(rows, { company: 'Foodcorp', role: 'purification anticorps' }).length, 0);
 });
 
 test('events ignore future dates and classify follow-ups and rejections', () => {
@@ -63,10 +63,12 @@ test('event types read what happened, not words used in passing', () => {
     'search on a job board. Closest fit. Not applied; JD not yet opened.': 'evaluation',
     'user approved applying; materials in output/x. Not yet submitted.': 'prep',
     'user approved; materials ready. Not submitted.; Submitted via Workday': 'applied',
-    "audit: submitted CV lists the wrong grade; bring it up at the interview": 'audit',
+    "audit: submitted CV has a typo in a date; bring it up at the interview": 'audit',
     'Dr Roe replied: position filled at the end of last week.': 'filled',
     'J. Doe: after interview, a higher-ranked student accepted the internship.': 'afterinterview',
-    '收到回复：项目高度依赖细胞技术。结果：拒绝；无需回复。': 'rejected',
+    '收到回复：项目高度依赖编程。结果：拒绝；无需回复。': 'rejected',
+    '默拒 (ghosted, 45d silent since 2026-11-07).': 'ghosted',
+    'Marked ghosted after 30 days with no response.': 'ghosted',
     'Prof Lee replied: will read applications and invite some to interview.': 'pending',
     'video interview held (questions on past experience)': 'held',
     'Dr Kim replied: interested in hosting a six-month internship': 'positive',
@@ -103,11 +105,12 @@ test('stages split a status by what the notes show', () => {
   assert.equal(stage({ status: 'Applied', notes: '2026-10-01: submitted' }, { channel: 'portal' }), 'byportal');
   assert.equal(stage({ status: 'Responded', notes: '2026-10-02: X replied: interested in hosting' }), 'positive');
   assert.equal(stage({ status: 'Rejected', notes: '2026-10-02: X replied: position filled' }), 'filled');
+  assert.equal(stage({ status: 'Rejected', notes: '2026-10-01: submitted; 2026-10-30: 默拒 (ghosted, 29d silent)' }), 'ghosted');
   assert.equal(stage({ status: 'SKIP', notes: '' }), null);
 });
 
 test('audit notes and bracketed tags do not count as activity', () => {
-  const row = { date: '2026-09-01', notes: '2026-09-10: submitted through the portal [mailbox audit 2026-10-29]; 2026-10-30 audit: CV lists the wrong grade' };
+  const row = { date: '2026-09-01', notes: '2026-09-10: submitted through the portal [mailbox audit 2026-10-29]; 2026-10-30 audit: CV has a typo in a date' };
   assert.equal(lastActivity(row, '2026-10-30'), '2026-09-10');
   assert.equal(lastActivity({ date: '2026-09-01', notes: '2026-10-29: follow-up sent; 2026-10-30 audit: checked' }, '2026-10-30'), '2026-10-29');
   const rules = { afterDays: 14, maxFollowUps: 1, skipAppliedBefore: '2026-09-01' };
@@ -129,7 +132,7 @@ const profile = {
   ...DEFAULTS,
   scoring: { thresholds: { apply: 80, consider: 65 }, dimensions: [{ id: 'fit', label: 'Fit', weight: 3 }, { id: 'lang', label: 'Language', weight: 1 }] },
   filters: { excludeCompanies: ['BadCo'], excludeKeywords: ['alternance'], requireKeywords: [] },
-  writing: { bannedPhrases: ['synergies'], forbiddenClaims: ['flow cytometry'], maxSemicolons: 0 },
+  writing: { bannedPhrases: ['synergies'], forbiddenClaims: ['electron microscopy'], maxSemicolons: 0 },
 };
 
 test('weighted score and decision', () => {
@@ -147,12 +150,12 @@ test('hard filters override the score', () => {
 });
 
 test('lint flags stock phrases and claims, but allows honest negations', () => {
-  const bad = lintText('I am passionate about synergies. I ran flow cytometry daily; it was great.', profile);
+  const bad = lintText('I am passionate about synergies. I ran electron microscopy daily; it was great.', profile);
   const rules = bad.issues.map((i) => i.rule);
   assert.ok(rules.includes('stock-phrase'));
   assert.ok(rules.includes('forbidden-claim'));
   assert.ok(rules.includes('semicolons'));
-  const ok = lintText('I have not used flow cytometry yet, and I would learn it with the team.', profile);
+  const ok = lintText('I have not used electron microscopy yet, and I would learn it with the team.', profile);
   assert.equal(ok.issues.length, 0);
 });
 
@@ -171,8 +174,8 @@ test('merge-additions adds new rows and re-notes known ones', async () => {
   const { mkdtempSync, writeFileSync: w, existsSync: ex, readFileSync: r } = await import('node:fs');
   const dir = mkdtempSync(join(tmpdir(), 'ap-add-'));
   const t = new Tracker(join(dir, 'applications.md'));
-  t.add({ company: 'Sanofi', role: 'Old role', url: 'https://www.linkedin.com/jobs/view/1000000003/' });
-  w(join(dir, 'a.tsv'), '#\tDate\tCompany\tRole\tScore\tStatus\tPDF\tReport\tNotes\tvia\tlocation\turl\n517\t2026-10-22\tSanofi\tDrug product\t3.95/5\tEvaluated\t-\t-\tConsider\t-\tLyon\thttps://www.linkedin.com/jobs/view/1000000003/\n518\t2026-10-22\tIpsen\tAnalytical intern\t4.1/5\tEvaluated\t-\t-\tApply\t-\tParis\thttps://ipsen.example/job/1\n');
+  t.add({ company: 'Novapharm', role: 'Old role', url: 'https://www.linkedin.com/jobs/view/1000000003/' });
+  w(join(dir, 'a.tsv'), '#\tDate\tCompany\tRole\tScore\tStatus\tPDF\tReport\tNotes\tvia\tlocation\turl\n517\t2026-10-22\tNovapharm\tDrug product\t3.95/5\tEvaluated\t-\t-\tConsider\t-\tLyon\thttps://www.linkedin.com/jobs/view/1000000003/\n518\t2026-10-22\tIpsen\tAnalytical intern\t4.1/5\tEvaluated\t-\t-\tApply\t-\tParis\thttps://ipsen.example/job/1\n');
   const res = mergeAdditions(t, dir);
   assert.deepEqual([res.added.length, res.updated.length], [1, 1]);
   assert.ok(ex(join(dir, 'merged', 'a.tsv')));
@@ -183,9 +186,9 @@ test('merge-additions adds new rows and re-notes known ones', async () => {
 });
 
 test('hard filters match whole words only', () => {
-  const p = { ...DEFAULTS, filters: { excludeCompanies: ['CEA'], excludeKeywords: ['alternance'], requireKeywords: [] } };
-  assert.deepEqual(hardFilter(p, { company: 'Ceapro Inc', text: 'Stage formulation' }), []);
-  assert.deepEqual(hardFilter(p, { company: 'CEA Saclay', text: '' }), ['excluded company: CEA']);
+  const p = { ...DEFAULTS, filters: { excludeCompanies: ['ABC'], excludeKeywords: ['alternance'], requireKeywords: [] } };
+  assert.deepEqual(hardFilter(p, { company: 'Abcelon Inc', text: 'Stage formulation' }), []);
+  assert.deepEqual(hardFilter(p, { company: 'ABC Lyon', text: '' }), ['excluded company: ABC']);
   assert.deepEqual(hardFilter(p, { company: 'X', text: 'Stage en alternance' }), ['excluded keyword: alternance']);
 });
 

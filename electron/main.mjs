@@ -2,7 +2,7 @@
 // this process and shows it in a window of its own. The page gets no Node access,
 // and links to other sites open in the user's normal browser.
 import { execFileSync } from 'node:child_process';
-import { app, BrowserWindow, dialog, Menu, nativeTheme, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, session, shell, screen } from 'electron';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,8 +33,9 @@ function startPanel() {
 }
 
 function openWindow() {
+  const area = screen.getPrimaryDisplay().workAreaSize; // a small screen gets a smaller window
   win = new BrowserWindow({
-    width: 1320, height: 880, minWidth: 900, minHeight: 600, show: false, title: 'Apply-Pilot', autoHideMenuBar: true,
+    width: Math.min(1320, area.width), height: Math.min(880, area.height), minWidth: 420, minHeight: 480, show: false, title: 'Apply-Pilot', autoHideMenuBar: true,
     icon: join(ROOT, 'assets', 'png', 'icon-512.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1216' : '#f7f8fa',
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },

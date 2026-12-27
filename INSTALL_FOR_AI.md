@@ -26,7 +26,7 @@ Ask only what you cannot find out yourself:
 
 1. Where should the data folder live? Suggest `~/job-search` on macOS/Linux or `%USERPROFILE%\job-search` on Windows.
 2. Do they already have a tracker (Excel, CSV, Markdown, JSON, SQLite) to import? Get the path.
-3. Which agent do they want to pair the panel with: Claude Code, Codex, DeepSeek or DeepSeek Harness?
+3. Which agent do they want to pair the panel with: Claude Code, Codex, DeepSeek, DeepSeek Harness or an OpenAI-compatible API such as Ollama?
 4. Do they want a desktop icon?
 
 Do not ask for passwords. Do not ask for API keys in chat: the user pastes keys into `.env` themselves (step 5).
@@ -113,11 +113,12 @@ An environment variable also works and takes precedence. Tell the user before ch
 
 ## Step 4: fill in the profile
 
-Edit `APPLY_PILOT_HOME/profile.json` with the user, not for them:
+The user can do this in the panel instead: the setup guide reads their CV file and asks for details and preferences. Otherwise edit `APPLY_PILOT_HOME/profile.json` with the user, not for them:
 
 - `candidate.facts`: only experience the user confirms. Do not infer or embellish. Anything they have not done goes in `writing.forbiddenClaims`.
 - `scoring.dimensions` and `thresholds`: their priorities and weights.
-- `filters`: companies and keywords to exclude.
+- `preferences`: `likes`, `dislikes`, `locations`; they need a scoring dimension with the id `preference`, which the panel's setup guide adds by itself.
+- `filters`: companies, places (`excludeLocations`) and title words to exclude.
 - `followUp`: `afterDays`, `maxFollowUps`, optionally `skipAppliedBefore`.
 - `sources.portals`, `sources.boards`, `sources.websearch`, `sources.linkedin`: what to scan.
 
@@ -146,6 +147,8 @@ apply-pilot import "PATH/TO/FILE-OR-FOLDER"           # preview
 apply-pilot import "PATH/TO/FILE-OR-FOLDER" --write   # after the user agrees
 ```
 
+If the preview says that columns were not recognised, ask the user what they mean and name them: `--map "company=Firma,role=Titel,status=Stand"` (fields: company, role, status, date, url, notes, score, location, contact). Statuses it does not know can be set in the panel's import page. Corrections are remembered in `import-maps.json`.
+
 Supported: `applications.md`, Markdown tables, `.xlsx`, CSV/TSV, JSON, SQLite `.db` (Node 22.5+). Source files are not modified. Already-tracked rows are skipped.
 
 **Check:** `apply-pilot list` shows the imported rows.
@@ -154,6 +157,7 @@ Supported: `applications.md`, Markdown tables, `.xlsx`, CSV/TSV, JSON, SQLite `.
 
 ```bash
 apply-pilot agent claude --test   # or: codex, dsh, deepseek (put DEEPSEEK_API_KEY in .env first)
+# local model: apply-pilot agent compatible --base-url http://localhost:11434/v1 --model NAME --test
 apply-pilot ui --open             # opens http://127.0.0.1:4321
 apply-pilot shortcut              # optional desktop launcher
 ```

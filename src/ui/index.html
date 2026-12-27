@@ -38,7 +38,7 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 /* layout */
-.app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; padding: 20px 14px; border-right: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 4px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; font-weight: 650; font-size: 15px; }
 .logo { width: 28px; height: 28px; display: block; }
@@ -56,7 +56,7 @@ a:hover { text-decoration: underline; }
 .mini { display: flex; gap: 6px; }
 .mini button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px; color: var(--muted); }
 
-main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
+main { padding: 28px clamp(16px, 3vw, 48px) 60px; max-width: 1560px; width: 100%; min-width: 0; margin: 0 auto; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
 .page-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
 .page-head p { margin: 4px 0 0; color: var(--muted); }
@@ -208,7 +208,7 @@ main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
 .btn:disabled { opacity: .45; cursor: default; filter: none; }
 
 /* tools */
-.tasks { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.tasks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
 .task { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .task h3 { margin: 0; font-size: 14px; }
 .task p { margin: 0; color: var(--muted); font-size: 12.5px; flex: 1; }
@@ -225,7 +225,8 @@ main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
 
 /* data folder picker */
 .setup { position: fixed; inset: 0; background: var(--bg); display: none; place-items: center; z-index: 30; padding: 16px; overflow: auto; }
-.setup.on { display: grid; }
+.setup.on { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.guide > * { min-width: 0; max-width: 100%; }
 .setup-card { width: min(560px, 100%); padding: 28px; display: flex; flex-direction: column; gap: 12px; }
 .setup-card h1 { margin: 4px 0 0; font-size: 22px; }
 .setup-card p { margin: 0; color: var(--muted); }
@@ -235,7 +236,7 @@ main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
 /* drawer */
 .scrim { position: fixed; inset: 0; background: rgba(10, 14, 20, .35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
 .scrim.on { opacity: 1; pointer-events: auto; }
-.drawer { position: fixed; top: 0; right: 0; height: 100vh; width: min(560px, 100vw); background: var(--surface); border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .22s ease; z-index: 21; display: flex; flex-direction: column; }
+.drawer { position: fixed; top: 0; right: 0; height: 100vh; height: 100dvh; width: min(560px, 100vw); background: var(--surface); border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .22s ease; z-index: 21; display: flex; flex-direction: column; }
 .drawer.on { transform: none; box-shadow: -8px 0 24px rgba(0, 0, 0, .12); }
 .d-head { padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
 .d-head .x { float: right; border: 0; background: var(--surface-2); border-radius: 8px; width: 30px; height: 30px; cursor: pointer; font-size: 16px; color: var(--muted); }
@@ -279,21 +280,94 @@ main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
 .rv .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .rv .warn-line { margin-top: 8px; font-size: 12px; color: var(--warn); }
 .rv .bad-line { margin-top: 8px; font-size: 12px; color: var(--rejected); }
+.sources-line { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sources-line:first-child { border-top: 0; }
+
+/* first-run guide */
+.guide { width: min(760px, 100%); padding: clamp(18px, 4vw, 30px); gap: 16px; }
+.guide-top { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+.guide-top .mini { margin-left: auto; }
+.guide-steps { list-style: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
+.guide-steps li { border-top: 3px solid var(--line); overflow-wrap: anywhere; }
+.guide-steps button { width: 100%; padding: 6px 0 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 0; }
+.guide-steps button:disabled { cursor: default; }
+.guide h2 { margin: 18px 0 6px; font-size: 14px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0 14px; }
+.two-col .field { min-width: 0; }
+#homeNow, .checks { overflow-wrap: anywhere; min-width: 0; }
+.checks { margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; line-height: 1.8; color: var(--muted); }
+.checks b { color: var(--responded); margin-right: 6px; }
+.checks b.no { color: var(--warn); }
+.cmd { display: block; padding: 6px 9px; border-radius: 7px; background: var(--surface-2); font: 12px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.map-table { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 10px; min-width: 0; }
+.map-table summary { cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.map-table .field select { padding: 6px 8px; }
+.sample { overflow-x: auto; margin: 10px 0; font-size: 12px; color: var(--muted); }
+.sample table { border-collapse: collapse; }
+.sample td, .sample th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 8px 0; }
+.guide-steps li.done { border-color: var(--responded); }
+.guide-steps li.on { border-color: var(--accent); color: var(--text); font-weight: 600; }
+.guide h1 { margin: 0 0 6px; font-size: 21px; outline: none; }
+.guide .tasks { margin-top: 14px; }
+.guide .lead { line-height: 1.6; margin-bottom: 14px; }
+.guide .bad-line { color: var(--rejected); font-size: 12.5px; }
+.guide-foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line); padding: 14px 0; margin-bottom: -14px; position: sticky; bottom: -16px; background: var(--surface); }
+.guide-foot:empty { display: none; }
+.guide-foot .hint { flex: 1 1 160px; font-size: 12.5px; color: var(--muted); text-align: right; }
+
+/* medium windows: the side bar keeps its icons only */
+@media (min-width: 901px) and (max-width: 1120px) {
+  .app { grid-template-columns: 68px minmax(0, 1fr); }
+  .side { padding: 16px 10px; }
+  .brand { padding: 0 10px 14px; }
+  .brand span, .nav .nl, .live { display: none; }
+  .nav { position: relative; justify-content: center; padding: 10px; }
+  .nav .badge { position: absolute; top: 1px; right: 0; margin: 0; padding: 0 5px; font-size: 10px; }
+  .nav .spin { position: absolute; bottom: 2px; right: 2px; margin: 0 !important; }
+  .side-foot { padding: 0; justify-items: center; }
+  .side-foot .mini { flex-direction: column; }
+}
+@media (max-width: 1120px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+/* narrow windows: the side bar becomes a top bar */
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
-  .side { position: sticky; top: 0; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 12px; z-index: 10; border-right: 0; border-bottom: 1px solid var(--line); gap: 2px; }
-  .brand { padding: 0 10px 0 0; }
-  .brand span, .side-foot { display: none; }
-  #navs { display: flex; gap: 2px; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .side { position: sticky; top: 0; height: auto; min-width: 0; flex-direction: row; align-items: center; padding: 8px 12px; z-index: 10; border-right: 0; border-bottom: 1px solid var(--line); gap: 2px; }
+  .brand { padding: 0 8px 0 0; }
+  .brand span, .side-foot .live { display: none; }
+  #navs { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
   .nav-sep { display: none; }
   .nav { width: auto; white-space: nowrap; }
+  .side-foot { margin: 0; padding: 0 0 0 8px; }
   main { padding: 18px 16px 48px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .two { grid-template-columns: 1fr; }
   .tr { grid-template-columns: minmax(0, 1fr) auto; }
   .tr.head, .tr .num, .tr .score { display: none; }
   .tr .role { grid-column: 1 / -1; }
 }
+
+/* phone-sized windows */
+@media (max-width: 560px) {
+  main { padding: 14px 12px 40px; }
+  .page-head h1 { font-size: 20px; }
+  .kpi { padding: 12px; }
+  .kpi .n { font-size: 23px; }
+  .card-h, .toolbar { padding-left: 14px; padding-right: 14px; }
+  .card-b { padding-left: 14px; padding-right: 14px; }
+  .toolbar .search { flex-basis: 100%; }
+  .ov-status, .item, .rv-head { flex-wrap: wrap; }
+  .d-head, .d-body { padding-left: 16px; padding-right: 16px; }
+  .d-form { flex-wrap: wrap; }
+  .d-form .field { flex: 1 1 100%; }
+  .guide-steps li { font-size: 0; }
+  .guide-steps li.on { font-size: 12px; white-space: nowrap; overflow: visible; }
+  .guide-steps li:nth-last-child(-n+3).on button { display: flex; justify-content: flex-end; }
+  .guide-foot .btn { flex: 1 1 auto; justify-content: center; }
+  .guide-foot .hint { flex-basis: 100%; order: -1; text-align: left; }
+}
+@media (pointer: coarse) { .btn, .nav, .seg button, .mini button { min-height: 40px; } .field input, .field textarea, .field select, .search input { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .kpi:hover { transform: none; } .spin { animation-duration: 3s; } }
 </style>
 </head>
 <body>
@@ -395,7 +469,7 @@ main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
         <h3 data-t="homeTitle"></h3>
         <p class="meta" style="white-space:normal;margin:0" id="homeNow"></p>
         <div id="homeTools"></div>
-        <div><button class="btn" data-act="open-data" data-t="openData"></button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="open-data" data-t="openData"></button><button class="btn" data-guide="open" data-t="gdAgain"></button></div>
       </div>
     </section>
 
@@ -405,13 +479,7 @@ main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
       <div class="card" style="margin-bottom:16px">
         <div class="card-h"><h2 data-t="impTitle"></h2></div>
         <div class="card-b">
-          <p class="meta" style="white-space:normal;margin:0 0 10px" data-t="impHelp"></p>
-          <div class="toolbar" style="padding:0;border:0;gap:8px">
-            <label class="search"><input id="impPath" type="text" spellcheck="false"></label>
-            <button class="btn" data-imp="preview" data-t="impPreview"></button>
-            <button class="btn primary" data-imp="write" data-t="impWrite" disabled id="impWriteBtn"></button>
-          </div>
-          <div id="impResult" style="margin-top:12px"></div>
+          <div id="impBox"></div>
         </div>
       </div>
       <div class="grid tasks" id="tasks" style="margin-bottom:16px"></div>
@@ -423,11 +491,11 @@ main { padding: 28px 36px 60px; max-width: 1180px; width: 100%; }
   </main>
 </div>
 
-<div class="setup" id="setup"><div class="card setup-card">
-  <img src="/icon.svg" width="52" height="52" alt="">
-  <h1 data-t="setupTitle"></h1><p data-t="setupSub"></p>
-  <div id="homeSetup"></div>
-  <p class="meta" style="white-space:normal" data-t="setupNote"></p>
+<div class="setup" id="setup" role="dialog" aria-modal="true" aria-labelledby="guideTitle"><div class="card setup-card guide">
+  <div class="guide-top"><img class="logo" src="/icon.svg" alt=""><span>Apply-Pilot</span><div class="mini"><button data-guide="lang" id="guideLang"></button><button data-guide="close" id="guideClose" data-t="gdLater"></button></div></div>
+  <ol class="guide-steps" id="guideSteps"></ol>
+  <div id="guideBody"></div>
+  <div class="guide-foot" id="guideFoot"></div>
 </div></div>
 
 <div class="scrim" id="scrim"></div>
@@ -447,17 +515,34 @@ const I18N = {
     lgTitle: '登录网站', lgSub: '有些岗位页要登录才能看。在这里打开网站并登录一次，它会自动加入下面的列表，之后读取这个网站时会带上登录状态。这里用的是单独的浏览器配置，不是你平时的 Chrome。', lgOpen: '打开并登录', lgRemove: '移除', lgClear: '清除所有登录', lgClearAsk: '删除专用配置里的所有登录状态？', lgCleared: '已清除所有登录', lgOpened: (s) => `${s} 已加入列表。在弹出的窗口里登录，然后关闭窗口；窗口开着时读不了这些网站。`, lgRisk: '登录后页面上的内容（可能有姓名和申请记录）会发给你选的 AI，所以不要放邮箱。邮箱网站会被拒绝，学校邮箱请自己避开。LinkedIn 等平台限制自动化访问，账号有受限风险。登录信息保存在数据目录的 browser 文件夹，不要同步或发给别人。',
     srcTitle: '岗位来源', srcSub: '选择今日工作去哪里找岗位。需要 Key 的来源都有免费额度，填一次即可。', srcSafe: 'Key 明文保存在数据目录的 .env 里，不会发给 AI，只发给对应来源的官方接口。测试只发送一次小请求。', srcOn: '已开启', srcOff: '未开启', srcNeedKey: '需要 Key', srcNoKey: '不需要 Key', srcCaution: '这个网站的 robots.txt 不允许自动读取搜索页，所以默认不开启。开启前请自行判断。', srcAcademic: '学术', srcAll: '读取该机构全部硕士实习和博士岗位，不用搜索词', srcEnable: '开启', srcDisable: '关闭', srcWords: '搜索词（每行一个）', srcMulti: '搜索词按语言分别设置，请在 profile.json 中修改', srcSave: '保存搜索词', srcSaved: '已保存', srcKeySet: '已设置', srcKeySave: '保存', srcGet: '获取 Key', srcTest: '测试', srcTesting: '测试中…', srcFound: (n) => `连接正常，这次搜到 ${n} 条`, srcFail: { input: '没有保存，请检查输入', key: '还缺 Key', login: 'Key 无效或没有权限', quota: '额度不足或请求太频繁', network: '网络连接失败', other: '调用失败' }, srcQueries: (n) => `使用 ${n} 条搜索语句`, srcNoQueries: '没有搜索语句，请在 profile.json 的 searchQueries 中添加',
     agentsTitle: 'AI 助手', agentsSub: '选择和哪个 AI 搭配，测试通过后，它就能替你评估岗位、起草跟进。',
-    ag: { claude: '用你已登录的 Claude Code。需要先安装并登录', codex: '用你已登录的 Codex CLI。需要先安装并登录', deepseek: '直接调用 DeepSeek API，不用安装其他软件，只需要一个 API key', dsh: '用你已登录的 DeepSeek Harness，不需要单独填 API key。需要先安装并登录' },
+    ag: { claude: '用你已登录的 Claude Code。需要先安装并登录', codex: '用你已登录的 Codex CLI。需要先安装并登录', deepseek: '直接调用 DeepSeek API，不用安装其他软件，只需要一个 API key', dsh: '用你已登录的 DeepSeek Harness，不需要单独填 API key。需要先安装并登录', compatible: '接入任何兼容 OpenAI 接口的服务：本机的 Ollama、LM Studio，或 OpenRouter 等。填写地址和模型名；本机服务通常不需要 key' },
     agSelected: '当前搭配', agChoose: '选用', agTerminal: '在终端中打开', agReady: '已就绪', agMissing: '未安装或未配置', agCli: '命令行', agKey: 'API key', agSet: '已设置', agUnset: '未设置', agGet: '获取 / 安装', agRefresh: '重新检测',
     agSafe: '后台工作时，AI 只收到提示词并返回文字，不能操作你的文件，也不能发送或提交任何东西。Key 明文保存在数据目录的 .env 里，不要把这个文件发给别人。',
-    agTest: '测试连接', agDetail: '查看详情', agTesting: '测试中…', agOk: (n) => `连接正常（${n} 秒）`, agFail: { restart: '请从开始菜单或桌面图标重新打开 Apply-Pilot，再测试一次', login: '未登录或 key 无效。请先在终端登录，或重新填写 key', quota: '额度不足或请求太频繁', network: '网络连接失败', missing: '没有找到这个 AI，请先安装', timeout: '等待超时', invalid: '收到了回答，但格式不对', busy: '有任务正在运行，稍后再试', other: '调用失败' },
-    agKeyPh: '粘贴 DeepSeek API key', agKeySave: '保存',
+    agTest: '测试连接', agDetail: '查看详情', agTesting: '测试中…', agOk: (n) => `连接正常（${n} 秒）`, agFail: { model: '模型名不对，或这个账号不能用它', restart: '请从开始菜单或桌面图标重新打开 Apply-Pilot，再测试一次', login: '未登录或 key 无效。请先在终端登录，或重新填写 key', quota: '额度不足或请求太频繁', network: '网络连接失败', missing: '没有找到这个 AI，请先安装', timeout: '等待超时', invalid: '收到了回答，但格式不对', busy: '有任务正在运行，稍后再试', other: '调用失败' },
+    agKeyPh: '粘贴 DeepSeek API key', agKeyPhOpt: 'API key（可留空）', agKeySave: '保存', agChooseTest: '选用并测试', agOptional: '未设置（可选）', agUrlPh: '地址，如 http://localhost:11434/v1', agModelPh: '模型名（留空用默认）', agModelNeed: '模型名（必填）', agSaved: '已保存，请测试连接', agNeedUrl: '还需要填写地址和模型名', agNeedKey: '还需要填写 API key',
     todayTitle: '今日工作', todayStart: '开始今天的工作', todayEval: '只评估岗位', todayDraft: '只起草跟进', todayLetters: '只起草求职信', todayMail: '只检查邮箱',
     todaySub: (n) => (n ? `有 ${n} 项等你确认。AI 不会发送或提交任何东西。` : '扫描新岗位、评估匹配度、起草跟进，结果都会先交给你确认。'),
-    suTitle: '开始之前', suAgent: '选择搭配的 AI', suAgentDo: '选一个 AI 并通过连接测试', suGo: '去选择', suProfile: '整理你的经历', suProfileDo: '粘贴 CV 全文，AI 会整理出经历和搜索词。这份 CV 会发给你选的 AI 服务。之后的评估和跟进只使用你确认过的内容，请逐条核对。',
+   gdSteps: { folder: '安装与存储', data: '申请表', agent: 'AI', profile: '简历', info: '个人信息', prefs: '好恶', sources: '来源', done: '开始' },
+    gdInstalled: (v, d) => `Apply-Pilot ${v} 已安装（${d ? '桌面应用' : '从源码运行'}）`, gdBrowser: '找到 Chrome 或 Edge：可以预填申请表、读取需要浏览器的网页', gdNoBrowser: '没有找到 Chrome 或 Edge：装上之后才能预填申请表，其他功能不受影响', gdStore: '数据存放在哪里',
+    gdDataDo: '申请记录保存在一个表格文件里。没有旧数据就直接点「下一步」，从空表开始；已有自己的表格，可以在这里导入，格式和列名不同也没关系。', gdTracker: (p, n) => `当前申请表：${p}（${n} 条）`, gdTrackerOwn: '改回默认位置',
+    gdCvPick: '选择简历文件（PDF、Word、文本）', gdCvGot: (n) => `已读取 ${n}，请检查下面的文字`, fileBig: '文件太大了。', cvErr: { 'cv-type': '只支持 PDF、.docx、.txt 和 .md。旧的 .doc 请先另存为 .docx。', 'cv-empty': '文件里几乎没有文字，可能是扫描件。请换一份，或直接粘贴文字。', 'cv-unreadable': '这个文件打不开，可能已损坏或有密码。' },
+    gdInfoDo: '用来预填申请表。全部选填，只保存在你的电脑上；预填时 AI 只看到有哪些项，看不到内容。能从简历里找到的已经填好，请核对。', gdInfoBasic: '联系方式', gdInfoStudy: '学业与到岗', gdInfoLetter: '求职信落款', gdSign: '落款姓名（会随求职信的写作要求发给 AI，可留空）', gdInfoMore: '更多项目（薪资、性别、文件等）在「设置」页的「申请答案」里。',
+    gdPrefsDo: '全部选填，每行一条。这里的内容会发给 AI，用来判断岗位适不适合你。', gdPrefsSoft: '喜欢与不喜欢（影响评分）', gdPrefsHard: '坚决不要（直接排除）', gdWeights: '各项有多重要', gdWeightsDo: '数字越大越看重，0 表示不考虑。', prefs: { likes: '喜欢', dislikes: '不喜欢', locations: '想去的地方', excludeCompanies: '不考虑的公司或机构', excludeLocations: '不去的地方', excludeKeywords: '岗位名称里不要出现的词', forbiddenClaims: '没有做过的事（信里绝不能写）' },
+    prefPh: { likes: '例如：小团队\n动手做实验', dislikes: '例如：经常出差\n纯销售', locations: '例如：里昂', excludeCompanies: '每行一个名称', excludeLocations: '同一个地方的中英文都写上更稳妥', excludeKeywords: '例如：alternance', forbiddenClaims: '例如：没用过的仪器或软件' }, dims: { core_fit: '核心技能匹配', learning: '能学到什么', language: '工作语言', timing: '时间和时长', employer: '单位和指导', preference: '个人好恶' },
+    impChoose: '选择文件', impNoPath: '请先选择文件，或填写路径。', impColumn: (n) => `第 ${n} 列`, impRows: (n) => `${n} 条`, impNotRead: '没认出来，请指定各列', impSkipped: '不导入', impUnknown: '没认出来', impUnsure: '请确认', impUnknownN: (n) => `${n} 种状态请确认`, impMapDo: '每一项对应你表格里的哪一列？至少要指定公司。没有对应的列会放进备注，不会丢。', impStateDo: '你的状态分别对应哪一种？', impDate: '日期写法', impDayFirst: '日在前（31/12/2026）', impMonthFirst: '月在前（12/31/2026）', impSkip: '不导入这个表', impNative: '这个文件的格式和 Apply-Pilot 相同，可以不导入，直接在原位置使用。', impUse: '直接使用这个文件', impField: { company: '公司 / 机构', role: '岗位', status: '状态', date: '日期', url: '链接', notes: '备注', score: '评分', location: '地点', contact: '联系人' },
+    impReads: '状态读作：', impNoStatus: (s) => `没有写状态的行记为「${s}」`, impNoStatusDo: '没有写状态的行记为', impNoDate: (n) => `${n} 行没有读出日期，日期会留空，原文放进备注；没有日期就不会提醒跟进`, impEarlier: '与本次前面的行相同', impDup: (n) => `${n} 行已经有了，不会导入（点开查看）`, impDupAll: (n) => `${n} 行已经有了，仍会导入（点开查看）`, impAll: '这些也导入', impSimilar: (n) => `${n} 行和其他行相似，会照常导入，请留意（点开查看）`, gdSent: '看看会发出什么', gdSentTitle: '发给 AI 的就是下面的文字。自动去除可能有遗漏，请看一遍；还有不想发的，请在上面的 CV 里删掉',
+    agHow: '怎么安装', agHow1: (w) => (w ? '打开 PowerShell，运行：' : '打开终端，运行：'), agHow2: '装好后运行下面的命令登录，再回来点「重新检测」：',
+    gdTitle: { folder: '安装检查与存储位置', data: '你的申请表', info: '个人信息', prefs: '你的好恶', agent: '选择搭配的 AI', profile: '整理你的经历', sources: '去哪里找岗位', done: '可以开始了' },
+    gdAgentDo: '它负责评估岗位和起草信件。已安装的排在前面，点「选用并测试」，通过后就能继续。', gdProfileDo: '选择简历文件，或粘贴全文。AI 会整理出经历和搜索词，也可以自己填写。之后的评估和信件只使用你在这里确认过的内容，请逐条核对。',
+    gdPrivacy: '发送前，会先在你的电脑上去掉邮箱、电话、链接，以及标明了「地址、出生日期、国籍、证件号」的行。姓名和没有标明的地址认不出来，其他内容也可能有遗漏。发送前请点「看看会发出什么」检查一遍，不想发的先删掉。完整的 CV 只保存在你的数据目录里。',
+    gdRemoved: (n) => (n ? `发送前去掉了 ${n} 处联系方式或个人信息。` : '没有找到需要去掉的联系方式。'), gdManual: '自己填写', gdSourcesDo: '搜索词每行一条。至少开启一个来源；下面这些都不需要注册。', gdMoreSources: '法国就业局、Adzuna、Jooble 等更多来源需要免费的 Key，之后可以在「岗位来源」页添加。',
+    gdDoneDo: '点「开始第一次搜索」，软件会找岗位、逐个评估，再把结果放到「今日工作」等你确认。会用到你所选 AI 的额度。它不会替你投递或发邮件。', gdNotDone: '还有步骤没完成，可以返回补上，也可以先看看界面，之后再继续。', gdTips: '以后想改，点上方的步骤就能回去，「设置」页也能重新打开引导。还可以在「设置」页连接邮箱，自动整理回复。',
+    gdCheck: { agent: 'AI 已连接', profile: '经历已确认', sources: '岗位来源已开启' }, gdNeed: { agent: '测试通过后才能继续', sources: '请至少开启一个来源', done: '' }, gdNeedProfile: '请填写目标，并至少写一条经历。', gdNeedWords: '请先填写至少一条搜索词。',
+    gdNext: '下一步', gdBack: '上一步', gdSkip: '先跳过', gdLater: '以后再说', gdLook: '先看看界面', gdStart: '开始第一次搜索', gdResume: '继续设置', gdAgain: '打开新手引导',
+    suTitle: '开始之前',
     suCv: 'CV 全文', suRead: '让 AI 读取', suReading: '读取中…', suSummary: '目标（两三句话）', suFacts: '可以证明的经历（每行一条）', suLangs: '语言（每行一条）', suKeywords: '搜索词（每行一条）', suSave: '确认并保存',
     evalUrlsTitle: '评估指定岗位', evalUrlsHint: '自己找到的岗位，把链接粘贴在这里（每行一个，最多 20 个），AI 会读取页面并评分，结果同样等你确认。“只评估岗位”处理的是扫描找到、还没评估的岗位。', evalUrlsRun: '评估这些链接', evalUrlsNone: '请先粘贴至少一个 http(s) 链接',
-    runTitle: '运行情况', runSum: (e, d, n, u) => `上次运行：评估 ${e} 个岗位，起草 ${d} 封跟进，${u} 个页面读不到，${n} 个问题`, runStopped: { login: 'AI 未登录或 key 无效，已停止', quota: 'AI 额度不足，已停止', network: '网络失败，已停止', missing: '没有找到 AI，已停止', other: '运行失败' },
+    runTitle: '运行情况', runSum: (e, d, n, u) => `上次运行：评估 ${e} 个岗位，起草 ${d} 封跟进，${u} 个页面读不到，${n} 个问题`, runStopped: { login: 'AI 未登录或 key 无效，已停止', quota: 'AI 额度不足，已停止', network: '网络失败，已停止', missing: '没有找到 AI，已停止', model: '模型名不对或不可用，已停止', restart: '请重新打开 Apply-Pilot，已停止', other: '运行失败' },
     rvUnread: '需要你打开的岗位', rvUnreadWhy: '软件读不到这个页面的岗位描述，用浏览器也不行。打开看一下，合适就手动记录。', rvRetry: '下次再读一次', rvEmpty: '没有等待确认的内容', rvEval: '待确认的岗位评估', rvFollow: '待确认的跟进邮件', rvLetters: '待确认的求职信', rvLetterSave: '保存为文档', rvLetterSaved: (f, pdf) => `求职信已保存到 ${f}${pdf ? '' : '（没有生成 PDF：需要 Word 或 LibreOffice）'}`, rvAdd: '加入申请表', rvSkip: '忽略', rvOpen: '打开岗位', rvDims: '评分明细', rvFilter: '命中过滤条件：',
     rvTo: '收件人', rvToNone: '备注里没有找到邮箱，请手动填写', rvSubject: '主题', rvBody: '正文', rvCopy: '复制正文', rvCopied: '已复制', rvMail: '在邮件中打开', rvSent: '我已发送，记入时间线', rvDrop: '不发', rvIssues: '写作检查：',
     overviewTitle: '概览', ovSetup: '还差几步就能开始：选好 AI，整理你的经历。', ovSetupGo: '去完成设置', ovReview: (n) => `有 ${n} 项结果等你确认`, ovReviewGo: '去确认', ovRunning: (t) => `正在运行：${t}`, ovRunGo: '查看进度', ovStart: '开始今天的工作', ovIdle: '扫描新岗位、评估、检查邮箱、起草跟进，一次完成。',
@@ -466,9 +551,9 @@ const I18N = {
     appsTitle: '申请', appsSub: '点任意一行查看详情和完整时间线', fuTitle: '待跟进', actTitle: '动态', actSub: '从申请表备注里提取的带日期事件',
     impTitle: '导入已有数据', impHelp: '输入文件或文件夹路径（Windows 例：C:\\Users\\你\\Documents\\求职，macOS 例：~/Documents/jobs）。支持 applications.md、Markdown 表格、Excel、CSV/TSV、JSON、SQLite。先预览，确认后再导入；已存在的岗位会跳过，原文件不会被修改。',
     impPreview: '预览', impWrite: '导入新行', impPh: '文件或文件夹路径', impFiles: (f, t) => `扫描 ${f} 个文件，识别出 ${t} 个表`, impCounts: (n, d) => `${n} 条新记录，${d} 条已存在或重复`, impDone: (n) => `已导入 ${n} 条`, impNone: '没有可导入的新记录',
-    setupTitle: '选择数据目录', setupSub: '申请记录、个人配置和导出文件都保存在这个文件夹里，只在你的电脑上。可以新建一个，也可以选择已有的数据目录。', setupNote: '以后可以在「设置」页更换。',
+    setupSub: '申请记录、个人配置和导出文件都保存在这个文件夹里，只在你的电脑上。可以新建一个，也可以选择已有的数据目录。', setupNote: '以后可以在「设置」页更换。',
     homeTitle: '数据目录', homeNow: (p, src) => `当前：${p}（${src}）`, homeSrc: { env: '来自环境变量 APPLY_PILOT_HOME', settings: '已保存的设置', default: '默认位置' },
-    homeUse: '使用这个目录', homeFound: (n) => `这里已有 Apply-Pilot 数据（${n} 条申请记录），会直接使用。`, homeNew: '这里还没有数据，会新建空的申请表和配置文件。', homeIsFile: '这是一个文件，请填写文件夹路径。',
+    homeUse: '使用这个目录', homeFound: (n) => `这里已有 Apply-Pilot 数据（${n} 条申请记录），会直接使用。`, homeNew: '这里还没有数据，会新建空的申请表和配置文件。', homeProblem: '这里的申请表列或编码不同，直接使用会损坏它。请选一个新文件夹，下一步再把它导入进来。', homeIsFile: '这是一个文件，请填写文件夹路径。',
     homeSwitched: (p) => `已切换到 ${p}`, homeEnv: '注意：环境变量 APPLY_PILOT_HOME 指向别的目录，下次启动时会优先使用它。',
     toolsTitle: '工具', toolsSub: '只运行本地任务：扫描、检查、导出。不会发送或提交任何东西。', output: '运行输出', openData: '打开数据文件夹', quit: '退出',
     k: { applied: '已投递，等待中', reply: '有回复 / 面试', offer: '录取', follow: '待跟进', pending: '待决定', rejected: '被拒' },
@@ -488,7 +573,7 @@ const I18N = {
     work: { today: '今天的工作', evaluate: '评估岗位', drafts: '起草跟进', letters: '起草求职信', mail: '检查邮箱', prefill: '预填申请表', 'read CV': '读取 CV', 'connection test': '连接测试' },
     run: '运行', running: (t) => `正在运行：${t}`, done: (t, c) => `${t} 已结束（退出码 ${c}）`, idle: '空闲',
     inbox: '最近的扫描文件：', bye: '已退出，可以关闭这个页面。',
-    days: (n) => `近 ${n} 天`, ago: (n) => (n <= 0 ? '今天' : `${n} 天前`), quiet: (n) => `${n} 天没动静`, count: (n) => `${n} 条`, all: '全部',
+    days: (n) => `近 ${n} 天`, ago: (n) => (Number.isNaN(n) ? '日期不详' : n <= 0 ? '今天' : `${n} 天前`), quiet: (n) => `${n} 天没动静`, count: (n) => `${n} 条`, all: '全部',
     empty: '没有符合条件的申请', emptyFeed: '这段时间没有动态', emptyAction: '暂时没有要处理的事', more: (n) => `显示更多（还有 ${n} 条）`,
     search: '搜索公司、岗位、联系人或备注…', rows: '行', connecting: '连接中…',
     fuSub: (d, n) => `已投递或有回复、${d} 天以上没有新记录的申请，共 ${n} 条。只是提醒，发不发由你决定。`,
@@ -504,17 +589,34 @@ const I18N = {
     lgTitle: 'Sign in to a site', lgSub: 'Some postings need a sign-in. Open the site here and sign in once. It joins the list below, and Apply-Pilot then reads that site signed in. This uses a separate browser profile, not your everyday Chrome.', lgOpen: 'Open and sign in', lgRemove: 'Remove', lgClear: 'Delete all sign-ins', lgClearAsk: 'Delete every sign-in in the separate profile?', lgCleared: 'All sign-ins deleted', lgOpened: (s) => `${s} is on the list. Sign in in the new window, then close it. These sites cannot be read while it is open.`, lgRisk: 'What a signed-in page shows, which can include your name and applications, goes to the AI you chose, so keep mailboxes out. Known mail sites are refused; avoid your school mail yourself. LinkedIn and similar platforms restrict automated access, so your account could be limited. Sign-ins are stored in the browser folder of your data folder. Do not sync or share it.',
     srcTitle: 'Job sources', srcSub: "Choose where today's work looks for postings. Sources that need a key have a free tier, and you enter it once.", srcSafe: 'Keys are stored as plain text in .env in your data folder. They go only to that source\'s official API, never to the AI. A test sends one small request.', srcOn: 'On', srcOff: 'Off', srcNeedKey: 'Needs a key', srcNoKey: 'No key needed', srcCaution: "This site's robots.txt disallows automated reading of its search pages, so it is off by default. Decide for yourself before turning it on.", srcAcademic: 'Academic', srcAll: 'Reads all master and PhD positions there, no search terms needed', srcEnable: 'Turn on', srcDisable: 'Turn off', srcWords: 'Search terms, one per line', srcMulti: 'Search terms are set per language. Edit them in profile.json', srcSave: 'Save terms', srcSaved: 'Saved', srcKeySet: 'set', srcKeySave: 'Save', srcGet: 'Get a key', srcTest: 'Test', srcTesting: 'Testing…', srcFound: (n) => `Connected, ${n} results this time`, srcFail: { input: 'Not saved. Check what you entered', key: 'A key is missing', login: 'The key is invalid or has no access', quota: 'Out of quota or too many requests', network: 'Network connection failed', other: 'The call failed' }, srcQueries: (n) => `Uses ${n} search queries`, srcNoQueries: 'No search queries. Add them under searchQueries in profile.json',
     agentsTitle: 'AI agent', agentsSub: 'Choose which AI to pair with. Once the test passes, it can evaluate postings and draft follow-ups for you.',
-    ag: { claude: 'Uses your signed-in Claude Code. Install and sign in first', codex: 'Uses your signed-in Codex CLI. Install and sign in first', deepseek: 'Calls the DeepSeek API directly. Nothing else to install, you only need an API key', dsh: 'Uses your signed-in DeepSeek Harness, with no separate API key. Install and sign in first' },
+    ag: { claude: 'Uses your signed-in Claude Code. Install and sign in first', codex: 'Uses your signed-in Codex CLI. Install and sign in first', deepseek: 'Calls the DeepSeek API directly. Nothing else to install, you only need an API key', dsh: 'Uses your signed-in DeepSeek Harness, with no separate API key. Install and sign in first', compatible: 'Any service with an OpenAI-style API: Ollama or LM Studio on this computer, OpenRouter and others. Enter the address and the model name; local servers usually need no key' },
     agSelected: 'Paired', agChoose: 'Use this', agTerminal: 'Open in terminal', agReady: 'Ready', agMissing: 'Not installed or not configured', agCli: 'CLI', agKey: 'API key', agSet: 'set', agUnset: 'missing', agGet: 'Get / install', agRefresh: 'Re-detect',
     agSafe: 'During background work the AI only receives a prompt and returns text. It cannot touch your files, send or submit anything. Keys are stored as plain text in .env in your data folder, so do not share that file.',
-    agTest: 'Test connection', agDetail: 'Details', agTesting: 'Testing…', agOk: (n) => `Connected (${n} s)`, agFail: { restart: 'Reopen Apply-Pilot from the Start menu or desktop icon, then test again', login: 'Not signed in or the key is invalid. Sign in from a terminal, or enter the key again', quota: 'Out of quota or too many requests', network: 'Network error', missing: 'This AI was not found. Install it first', timeout: 'Timed out', invalid: 'It answered, but not in the expected format', busy: 'A task is running. Try again shortly', other: 'The call failed' },
-    agKeyPh: 'Paste your DeepSeek API key', agKeySave: 'Save',
+    agTest: 'Test connection', agDetail: 'Details', agTesting: 'Testing…', agOk: (n) => `Connected (${n} s)`, agFail: { model: 'Wrong model name, or this account cannot use it', restart: 'Reopen Apply-Pilot from the Start menu or desktop icon, then test again', login: 'Not signed in or the key is invalid. Sign in from a terminal, or enter the key again', quota: 'Out of quota or too many requests', network: 'Network error', missing: 'This AI was not found. Install it first', timeout: 'Timed out', invalid: 'It answered, but not in the expected format', busy: 'A task is running. Try again shortly', other: 'The call failed' },
+    agKeyPh: 'Paste your DeepSeek API key', agKeyPhOpt: 'API key (optional)', agKeySave: 'Save', agChooseTest: 'Use and test', agOptional: 'not set (optional)', agUrlPh: 'Address, e.g. http://localhost:11434/v1', agModelPh: 'Model (empty = default)', agModelNeed: 'Model (required)', agSaved: 'Saved. Now test the connection', agNeedUrl: 'Enter the address and the model name', agNeedKey: 'Enter an API key',
     todayTitle: 'Today', todayStart: "Start today's work", todayEval: 'Evaluate only', todayDraft: 'Draft follow-ups only', todayLetters: 'Draft letters only', todayMail: 'Check mail only',
     todaySub: (n) => (n ? `${n} item(s) wait for your decision. The AI never sends or submits anything.` : 'Scan new postings, evaluate them and draft follow-ups. Everything waits for your decision.'),
-    suTitle: 'Before you start', suAgent: 'Choose your AI', suAgentDo: 'Pick an AI and pass the connection test', suGo: 'Choose', suProfile: 'Set out your experience', suProfileDo: 'Paste your full CV and the AI will list your experience and search terms. The CV goes to the AI service you chose. Evaluations and follow-ups only use what you confirm here, so check every line.',
+   gdSteps: { folder: 'Install, storage', data: 'Tracker', agent: 'AI', profile: 'CV', info: 'Details', prefs: 'Likes', sources: 'Sources', done: 'Start' },
+    gdInstalled: (v, d) => `Apply-Pilot ${v} is installed (${d ? 'desktop app' : 'from source'})`, gdBrowser: 'Chrome or Edge found: forms can be prefilled and pages that need a browser can be read', gdNoBrowser: 'No Chrome or Edge found: install one to prefill forms; everything else works', gdStore: 'Where to keep your data',
+    gdDataDo: 'Applications are kept in one table file. With no earlier data, press Next and start with an empty one. If you already keep a table of your own, import it here; its format and column names may differ.', gdTracker: (p, n) => `Current tracker: ${p} (${n} rows)`, gdTrackerOwn: 'Back to the default place',
+    gdCvPick: 'Choose a CV file (PDF, Word, text)', gdCvGot: (n) => `${n} was read. Check the text below`, fileBig: 'The file is too large.', cvErr: { 'cv-type': 'Only PDF, .docx, .txt and .md are supported. Save an old .doc as .docx first.', 'cv-empty': 'The file has almost no text; it may be a scan. Use another one, or paste the text.', 'cv-unreadable': 'This file cannot be opened. It may be damaged or have a password.' },
+    gdInfoDo: 'Used to prefill application forms. Everything is optional and stays on your computer; while prefilling, the AI sees which items exist, not what they say. What your CV contains is filled in already, so check it.', gdInfoBasic: 'Contact', gdInfoStudy: 'Studies and availability', gdInfoLetter: 'Letter signature', gdSign: 'Name under letters (sent to the AI with the letter request; may stay empty)', gdInfoMore: 'More items (salary, gender, files) are under Application answers in Settings.',
+    gdPrefsDo: 'Everything is optional, one item per line. It is sent to the AI to judge whether a posting suits you.', gdPrefsSoft: 'Likes and dislikes (change the score)', gdPrefsHard: 'Never (ruled out)', gdWeights: 'How much each point matters', gdWeightsDo: 'A higher number counts more; 0 leaves it out.', prefs: { likes: 'I like', dislikes: 'I dislike', locations: 'Places I would like', excludeCompanies: 'Employers I do not want', excludeLocations: 'Places I will not go to', excludeKeywords: 'Words that must not be in the job title', forbiddenClaims: 'Things I have not done (never to be claimed in a letter)' },
+    prefPh: { likes: 'e.g. small teams\nhands-on work', dislikes: 'e.g. frequent travel\npure sales', locations: 'e.g. Lyon', excludeCompanies: 'one name per line', excludeLocations: 'add other spellings of the same place, e.g. USA and United States', excludeKeywords: 'e.g. alternance', forbiddenClaims: 'e.g. instruments or software you have not used' }, dims: {},
+    impChoose: 'Choose a file', impNoPath: 'Choose a file or enter a path first.', impColumn: (n) => `Column ${n}`, impRows: (n) => `${n} rows`, impNotRead: 'not recognised, name the columns', impSkipped: 'left out', impUnknown: 'not recognised', impUnsure: 'please check', impUnknownN: (n) => `${n} status(es) to check`, impMapDo: 'Which column of your table holds each item? The company is required. Columns with no match go into the notes, so nothing is lost.', impStateDo: 'What does each of your statuses mean?', impDate: 'Date format', impDayFirst: 'Day first (31/12/2026)', impMonthFirst: 'Month first (12/31/2026)', impSkip: 'Leave this table out', impNative: 'This file has the same layout as Apply-Pilot. It can be used where it is, without importing.', impUse: 'Use this file directly', impField: { company: 'Company', role: 'Role', status: 'Status', date: 'Date', url: 'Link', notes: 'Notes', score: 'Score', location: 'Place', contact: 'Contact' },
+    impReads: 'Statuses are read as:', impNoStatus: (s) => `Rows without a status become "${s}"`, impNoStatusDo: 'Rows without a status become', impNoDate: (n) => `${n} row(s) without a readable date: the date stays empty, the original text goes into the notes, and no follow-up reminder is given`, impEarlier: 'same as an earlier row in this import', impDup: (n) => `${n} row(s) exist already and are left out (open to see them)`, impDupAll: (n) => `${n} row(s) exist already and are imported anyway (open to see them)`, impAll: 'Import these too', impSimilar: (n) => `${n} row(s) look like another row and are imported; please check (open to see them)`, gdSent: 'See what will be sent', gdSentTitle: 'This is the text the AI gets. Automatic removal can miss things, so read it through. Delete anything else you do not want to send from the CV above',
+    agHow: 'How to install', agHow1: (w) => (w ? 'Open PowerShell and run:' : 'Open a terminal and run:'), agHow2: 'Then sign in with this command, and come back and press "Re-detect":',
+    gdTitle: { folder: 'Installation and storage', data: 'Your application tracker', info: 'Personal details', prefs: 'What you like and what you avoid', agent: 'Choose your AI', profile: 'Set out your experience', sources: 'Where to look for jobs', done: 'Ready to start' },
+    gdAgentDo: 'It evaluates postings and drafts letters. What is already installed comes first. Press "Use and test"; you can go on once the test passes.', gdProfileDo: 'Choose your CV file or paste its text. The AI will list your experience and search terms, or fill it in yourself. Evaluations and letters only use what you confirm here, so check every line.',
+    gdPrivacy: 'Before sending, your computer takes out email addresses, phone numbers, links, and lines labelled as address, birth date, nationality or ID number. Your name, or an address without a label, cannot be recognised, and other details can be missed. Press "See what will be sent" to check, and delete what you do not want to send. The full CV is kept only in your data folder.',
+    gdRemoved: (n) => (n ? `${n} contact or personal detail(s) were taken out before sending.` : 'No contact details were found to take out.'), gdManual: 'Fill it in myself', gdSourcesDo: 'One search term per line. Turn on at least one source; none of these needs an account.', gdMoreSources: 'France Travail, Adzuna, Jooble and others need a free key. You can add them later on the Job sources page.',
+    gdDoneDo: 'Press "Start the first search" to find postings, evaluate each one, and put the results on the Today page for you to decide. This uses your chosen AI\'s quota. Nothing is submitted or emailed for you.', gdNotDone: 'Some steps are not finished. Go back to complete them, or look around first and continue later.', gdTips: 'To change something later, press a step above; Settings opens this guide again. You can also connect your mailbox in Settings to sort replies.',
+    gdCheck: { agent: 'AI connected', profile: 'Experience confirmed', sources: 'Job source turned on' }, gdNeed: { agent: 'Pass the test to continue', sources: 'Turn on at least one source', done: '' }, gdNeedProfile: 'Enter your target and at least one line of experience.', gdNeedWords: 'Enter at least one search term first.',
+    gdNext: 'Next', gdBack: 'Back', gdSkip: 'Skip for now', gdLater: 'Later', gdLook: 'Look around first', gdStart: 'Start the first search', gdResume: 'Continue setup', gdAgain: 'Open the setup guide',
+    suTitle: 'Before you start',
     suCv: 'Full CV text', suRead: 'Let the AI read it', suReading: 'Reading…', suSummary: 'Your target (two or three sentences)', suFacts: 'Experience you can prove (one per line)', suLangs: 'Languages (one per line)', suKeywords: 'Search terms (one per line)', suSave: 'Confirm and save',
     evalUrlsTitle: 'Evaluate specific postings', evalUrlsHint: 'Found a posting yourself? Paste its link here (one per line, up to 20). The AI reads the page and scores it, and the result waits for your decision like any other. "Evaluate only" handles postings the scan found that are not evaluated yet.', evalUrlsRun: 'Evaluate these links', evalUrlsNone: 'Paste at least one http(s) link first',
-    runTitle: 'Run', runSum: (e, d, n, u) => `Last run: ${e} evaluated, ${d} drafted, ${u} unreadable, ${n} problem(s)`, runStopped: { login: 'Stopped: AI not signed in or the key is invalid', quota: 'Stopped: AI quota used up', network: 'Stopped: network error', missing: 'Stopped: AI not found', other: 'The run failed' },
+    runTitle: 'Run', runSum: (e, d, n, u) => `Last run: ${e} evaluated, ${d} drafted, ${u} unreadable, ${n} problem(s)`, runStopped: { login: 'Stopped: AI not signed in or the key is invalid', quota: 'Stopped: AI quota used up', network: 'Stopped: network error', missing: 'Stopped: AI not found', model: 'Stopped: the model name is wrong or not available', restart: 'Stopped: reopen Apply-Pilot', other: 'The run failed' },
     rvUnread: 'Postings to open yourself', rvUnreadWhy: 'Apply-Pilot could not read this page, even in a browser. Open it, and log it by hand if it fits.', rvRetry: 'Try again next run', rvEmpty: 'Nothing waits for your decision', rvEval: 'Evaluations to review', rvLetters: 'Cover letters to review', rvLetterSave: 'Save as documents', rvLetterSaved: (f, pdf) => `Letter saved in ${f}${pdf ? '' : ' (no PDF: this needs Word or LibreOffice)'}`, rvFollow: 'Follow-ups to review', rvAdd: 'Add to tracker', rvSkip: 'Ignore', rvOpen: 'Open posting', rvDims: 'Score details', rvFilter: 'Hit a filter: ',
     rvTo: 'To', rvToNone: 'No address in the notes. Enter it yourself', rvSubject: 'Subject', rvBody: 'Body', rvCopy: 'Copy body', rvCopied: 'Copied', rvMail: 'Open in mail app', rvSent: 'I sent it, log it', rvDrop: 'Do not send', rvIssues: 'Writing check: ',
     overviewTitle: 'Overview', ovSetup: 'A few steps before you start: choose your AI and set out your experience.', ovSetupGo: 'Finish setup', ovReview: (n) => `${n} result(s) wait for your decision`, ovReviewGo: 'Review them', ovRunning: (t) => `Running: ${t}`, ovRunGo: 'See progress', ovStart: "Start today's work", ovIdle: 'Scan, evaluate, check mail and draft follow-ups in one run.',
@@ -523,9 +625,9 @@ const I18N = {
     appsTitle: 'Applications', appsSub: 'Click a row for details and the full timeline', fuTitle: 'Follow-ups', actTitle: 'Activity', actSub: 'Dated events taken from the tracker notes',
     impTitle: 'Import existing data', impHelp: 'Enter a file or folder path (Windows: C:\\Users\\you\\Documents\\jobs, macOS: ~/Documents/jobs). Reads applications.md, Markdown tables, Excel, CSV/TSV, JSON and SQLite. Preview first; rows already tracked are skipped and source files are never changed.',
     impPreview: 'Preview', impWrite: 'Import new rows', impPh: 'File or folder path', impFiles: (f, t) => `${f} file(s) scanned, ${t} table(s) recognised`, impCounts: (n, d) => `${n} new, ${d} already tracked or repeated`, impDone: (n) => `Imported ${n} row(s)`, impNone: 'Nothing new to import',
-    setupTitle: 'Choose your data folder', setupSub: 'Your applications, profile and exports are kept in this folder, on your computer only. Create a new one or pick an existing data folder.', setupNote: 'You can change it later on the Settings page.',
+    setupSub: 'Your applications, profile and exports are kept in this folder, on your computer only. Create a new one or pick an existing data folder.', setupNote: 'You can change it later on the Settings page.',
     homeTitle: 'Data folder', homeNow: (p, src) => `Current: ${p} (${src})`, homeSrc: { env: 'from APPLY_PILOT_HOME', settings: 'saved setting', default: 'default location' },
-    homeUse: 'Use this folder', homeFound: (n) => `Apply-Pilot data found here (${n} tracked applications). It will be used as is.`, homeNew: 'No data here yet. An empty tracker and profile will be created.', homeIsFile: 'This is a file. Enter a folder path.',
+    homeUse: 'Use this folder', homeFound: (n) => `Apply-Pilot data found here (${n} tracked applications). It will be used as is.`, homeNew: 'No data here yet. An empty tracker and profile will be created.', homeProblem: 'The tracker here has other columns or another encoding, and using it directly would damage it. Choose a new folder and import the file in the next step.', homeIsFile: 'This is a file. Enter a folder path.',
     homeSwitched: (p) => `Switched to ${p}`, homeEnv: 'Note: APPLY_PILOT_HOME points to another folder and takes precedence at the next start.',
     toolsTitle: 'Tools', toolsSub: 'Runs local tasks only: scans, checks, export. Nothing is sent or submitted.', output: 'Output', openData: 'Open data folder', quit: 'Quit',
     k: { applied: 'Applied, waiting', reply: 'Replies / interviews', offer: 'Offers', follow: 'Follow-up due', pending: 'To decide', rejected: 'Rejected' },
@@ -545,7 +647,7 @@ const I18N = {
     work: { today: "today's work", evaluate: 'evaluation', drafts: 'drafting', letters: 'drafting letters', mail: 'checking mail', prefill: 'prefilling a form', 'read CV': 'reading CV', 'connection test': 'connection test' },
     run: 'Run', running: (t) => `Running: ${t}`, done: (t, c) => `${t} finished (exit ${c})`, idle: 'Idle',
     inbox: 'Latest scan files:', bye: 'Stopped. You can close this page.',
-    days: (n) => `${n} days`, ago: (n) => (n <= 0 ? 'today' : `${n} d ago`), quiet: (n) => `${n} days quiet`, count: (n) => `${n}`, all: 'All',
+    days: (n) => `${n} days`, ago: (n) => (Number.isNaN(n) ? 'no date' : n <= 0 ? 'today' : `${n} d ago`), quiet: (n) => `${n} days quiet`, count: (n) => `${n}`, all: 'All',
     empty: 'No matching applications', emptyFeed: 'Nothing in this period', emptyAction: 'Nothing needs you right now', more: (n) => `Show more (${n} left)`,
     search: 'Search company, role, contact or notes…', rows: 'rows', connecting: 'connecting…',
     fuSub: (d, n) => `${n} applications that are applied or answered and have had no new entry for ${d}+ days. A reminder only; you decide what to send.`,
@@ -562,7 +664,7 @@ const BI = {
     followup: ['跟进', 'Follow-up'], ack: ['收件确认', 'Acknowledged'], autoreply: ['自动回复', 'Auto-reply'],
     positive: ['积极回复', 'Positive reply'], request: ['索要材料', 'Asked for more'], pending: ['对方审阅中', 'Under review'], reply: ['回复', 'Reply'],
     invite: ['面试邀请', 'Interview invite'], held: ['面试完成', 'Interview held'], offer: ['录取', 'Offer'],
-    filled: ['名额已满', 'Position filled'], afterinterview: ['面试后被拒', 'Rejected after interview'], rejected: ['被拒', 'Rejected'],
+    filled: ['名额已满', 'Position filled'], afterinterview: ['面试后被拒', 'Rejected after interview'], ghosted: ['默拒', 'Ghosted'], rejected: ['被拒', 'Rejected'],
     prep: ['准备', 'Preparation'], evaluation: ['评估', 'Evaluation'], audit: ['核查', 'Audit'], note: ['记录', 'Note'],
   },
   status: { Applied: ['已投递', 'Applied'], Responded: ['有回复', 'Responded'], Interview: ['面试', 'Interview'], Offer: ['录取', 'Offer'], Rejected: ['被拒', 'Rejected'], Evaluated: ['待决定', 'To decide'], SKIP: ['跳过', 'Skipped'], Discarded: ['已关闭', 'Closed'] },
@@ -571,7 +673,7 @@ const BI = {
     queued: ['定时待发', 'Queued'], followedup: ['已跟进', 'Followed up'], acknowledged: ['已收回执', 'Acknowledged'], byemail: ['邮件投递', 'By email'], outreached: ['主动联系', 'Outreach'], byportal: ['招聘系统', 'Via portal'], channelunknown: ['渠道不明', 'Channel unknown'],
     meeting: ['约见面谈', 'Meeting'], positive: ['有意向', 'Positive'], request: ['索要材料', 'Asked for more'], pending: ['对方审阅中', 'Under review'], answered: ['已答复', 'Answered'],
     interviewupcoming: ['待面试', 'Upcoming'], interviewdone: ['已面试', 'Done'],
-    afterinterview: ['面试后被拒', 'After interview'], filled: ['名额已满', 'Position filled'], closed: ['其他拒绝', 'Other rejection'],
+    afterinterview: ['面试后被拒', 'After interview'], filled: ['名额已满', 'Position filled'], ghosted: ['默拒', 'Ghosted'], closed: ['其他拒绝', 'Other rejection'],
   },
   decision: { Apply: ['建议投递', 'Apply'], Consider: ['可考虑', 'Consider'], Skip: ['建议跳过', 'Skip'] },
   step: [['评估', 'Evaluated'], ['投递', 'Applied'], ['回复', 'Reply'], ['面试', 'Interview'], ['结果', 'Outcome']],
@@ -600,7 +702,7 @@ const EVENT_ICONS = {
   followup: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>', ack: '<path d="M5 12.5 10 17l9-10"/>', autoreply: '<path d="M5 12.5 10 17l9-10"/>',
   positive: STAR_ICON, request: '<path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01"/>', pending: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', reply: '<path d="M4 5h16v11H9l-5 4z"/>',
   invite: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', held: '<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/>', offer: STAR_ICON,
-  filled: X_ICON, afterinterview: X_ICON, rejected: X_ICON,
+  filled: X_ICON, afterinterview: X_ICON, ghosted: X_ICON, rejected: X_ICON,
   prep: '<path d="M6 3h9l4 4v14H6zM14 3v5h5"/>', evaluation: '<path d="M5 20V10M12 20V4M19 20v-7"/>', audit: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', note: '<path d="M5 7h14M5 12h14M5 17h9"/>',
 };
 
@@ -660,19 +762,21 @@ function stepsOf(r) {
 
 // Re-rendering must not swallow what is being typed, but a focused button is not typing.
 const editing = (sel) => { const a = document.activeElement; return Boolean(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest(sel)); };
-const S = { answers: {}, anDraft: {}, answerKeys: [], anMsg: '', anErr: false, lastPrefill: null, mail: null, mailDraft: null, mailTest: null, mailTesting: false, sites: [], loginMsg: '', sources: [], srcWords: {}, srcTests: {}, srcTesting: null, review: [], edits: {}, tests: {}, testing: null, draft: {}, rvErr: {}, ready: null, lastRun: null, rows: [], view: 'overview', filter: read('ap-filter') || 'active', q: '', limit: 60, period: Number(read('ap-period')) || 7, kind: 'all', evType: null, day: null, stage: null, followDays: 14, running: null, inbox: [] };
+const S = { answers: {}, anDraft: {}, answerKeys: [], anMsg: '', anErr: false, imp: { path: '', fixes: {}, res: null, busy: false, err: '' }, info: {}, prefs: null, env: {}, agDraft: {}, lastPrefill: null, mail: null, mailDraft: null, mailTest: null, mailTesting: false, sites: [], loginMsg: '', sources: [], srcWords: {}, srcTests: {}, srcTesting: null, review: [], edits: {}, tests: {}, testing: null, draft: {}, rvErr: {}, ready: null, lastRun: null, rows: [], view: 'overview', filter: read('ap-filter') || 'active', q: '', limit: 60, period: Number(read('ap-period')) || 7, kind: 'all', evType: null, day: null, stage: null, followDays: 14, running: null, inbox: [] };
 
 function setView(v) {
   S.view = v;
   document.querySelectorAll('.view').forEach((el) => el.classList.toggle('on', el.dataset.view === v));
   renderNav(); render();
+  const nav = $('navs').querySelector('.on'); // in a narrow window the bar scrolls
+  if (nav && $('navs').scrollWidth > $('navs').clientWidth) $('navs').scrollLeft = nav.offsetLeft - $('navs').offsetLeft - 40;
   if (location.hash !== `#${v}`) history.replaceState(null, '', `#${v}`);
 }
 
 function renderNav() {
   const badge = { today: S.review.length, followups: S.rows.filter(FILTERS.follow).length, applications: S.rows.filter(FILTERS.active).length };
-  $('navs').innerHTML = Object.keys(T.nav).map((v) => `${v === 'sources' ? '<div class="nav-sep"></div>' : ''}<button class="nav ${S.view === v ? 'on' : ''}" data-go="${v}">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[v]}</svg>${T.nav[v]}
+  $('navs').innerHTML = Object.keys(T.nav).map((v) => `${v === 'sources' ? '<div class="nav-sep"></div>' : ''}<button class="nav ${S.view === v ? 'on' : ''}" data-go="${v}" title="${T.nav[v]}" ${S.view === v ? 'aria-current="page"' : ''}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[v]}</svg><span class="nl">${T.nav[v]}</span>
     ${badge[v] ? `<span class="badge ${v === 'followups' ? 'warn' : ''}">${badge[v]}</span>` : ''}
     ${S.running && v === runView() ? '<span class="spin on" style="margin-left:auto"></span>' : ''}</button>`).join('');
 }
@@ -688,8 +792,8 @@ const runView = () => (['today', 'evaluate', 'drafts', 'letters', 'mail', 'prefi
 
 // What the home page says first: finish setup, a run in progress, results to decide, or start a run.
 function overviewStatus() {
-  const line = (text, go, label, cls = '') => `<div class="card ov-status ${cls}"><span class="grow">${esc(text)}</span><button class="btn primary" data-go="${go}">${label}</button></div>`;
-  if (S.ready && !S.ready.ready) return line(T.ovSetup, 'today', T.ovSetupGo, 'warn');
+  const line = (text, go, label, cls = '') => `<div class="card ov-status ${cls}"><span class="grow">${esc(text)}</span><button class="btn primary" ${go ? `data-go="${go}"` : 'data-guide="open"'}>${label}</button></div>`;
+  if (S.ready && !S.ready.ready) return line(T.ovSetup, '', T.ovSetupGo, 'warn');
   if (S.running) return line(T.ovRunning(T.work[S.running] || S.running), runView(), T.ovRunGo);
   if (S.review.length) return line(T.ovReview(S.review.length), 'today', T.ovReviewGo, 'warn');
   return `<div class="card ov-status"><span class="grow">${T.ovIdle}</span><button class="btn primary" data-task="today" data-go-after="today">${T.ovStart}</button></div>`;
@@ -795,22 +899,33 @@ function renderActivity() {
 
 const base = (p) => String(p || '').split(/[\\/]/).pop();
 function renderAgents() {
-  const cards = Object.values(S.agents || {});
-  $('agentCards').innerHTML = cards.map((a) => {
+  if (S.guide) { $('agentCards').innerHTML = ''; return; } // the guide shows the same cards
+  if (editing('#agentCards')) return; // keep what is being typed
+  $('agentCards').innerHTML = Object.values(S.agents || {}).map((a) => agentCard(a)).join('');
+}
+
+// `brief` is the guide's version: no terminal button, and no model field unless one is needed.
+function agentCard(a, brief = false) {
+    const d = S.agDraft[a.id] || {};
     const sel = S.agent === a.id;
     return `<div class="card task" style="${sel ? 'border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)' : ''}">
     <h3 style="white-space:nowrap">${esc(a.label)}</h3>
     <div class="ag-pills"><span class="pill ${a.ready ? 's-Responded' : 's-SKIP'}">${a.ready ? T.agReady : T.agMissing}</span>${sel ? `<span class="pill s-Applied">${T.agSelected}</span>` : ''}</div>
     <p>${T.ag[a.id]}</p>
-    <div class="meta" style="white-space:normal">${T.agCli}: ${a.cli ? esc(base(a.cli)) : '—'}${a.apiKey === null ? '' : ` · ${T.agKey}: ${a.apiKey ? T.agSet : T.agUnset}`}</div>
-    ${a.apiKey === null ? '' : `<div class="toolbar" style="padding:0;border:0;gap:8px"><label class="search"><input id="key-${a.id}" type="password" placeholder="${T.agKeyPh}" autocomplete="off" spellcheck="false"></label><button class="btn" data-key="${a.id}">${T.agKeySave}</button></div>`}
+    <div class="meta" style="white-space:normal;overflow-wrap:anywhere">${[a.endpoint ? '' : `${T.agCli}: ${a.cli ? esc(a.cli) : '—'}`, a.apiKey === null ? '' : `${T.agKey}: ${a.apiKey ? T.agSet : a.keyOptional ? T.agOptional : T.agUnset}`].filter(Boolean).join(' · ')}</div>
+    ${a.takesModel && (a.endpoint || !brief) ? `<div class="toolbar" style="padding:0;border:0;gap:8px;flex-wrap:wrap">${a.endpoint ? `<label class="search" style="flex-basis:100%"><input id="url-${a.id}" data-agdraft="${a.id}|url" value="${esc(d.url ?? a.baseUrl)}" placeholder="${T.agUrlPh}" aria-label="${T.agUrlPh}" autocomplete="off" spellcheck="false"></label>` : ''}<label class="search"><input id="model-${a.id}" data-agdraft="${a.id}|model" value="${esc(d.model ?? a.model)}" placeholder="${a.endpoint ? T.agModelNeed : T.agModelPh}" aria-label="${T.agModelPh}" autocomplete="off" spellcheck="false"></label><button class="btn" data-agopt="${a.id}">${T.agKeySave}</button></div>` : ''}
+    ${a.apiKey === null ? '' : `<div class="toolbar" style="padding:0;border:0;gap:8px"><label class="search"><input id="key-${a.id}" data-agdraft="${a.id}|key" value="${esc(d.key || '')}" type="password" placeholder="${a.keyOptional ? T.agKeyPhOpt : T.agKeyPh}" aria-label="API key" autocomplete="off" spellcheck="false"></label><button class="btn" data-key="${a.id}">${T.agKeySave}</button></div>`}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn ${sel ? '' : 'primary'}" data-agent="${a.id}" ${sel ? 'disabled' : ''}>${T.agChoose}</button>
-      <button class="btn ${sel ? 'primary' : ''}" data-test="${a.id}" ${!sel || !a.ready || S.running ? 'disabled' : ''}>${T.agTest}</button>
-      ${a.cli ? `<button class="btn" data-launch="${a.id}">${T.agTerminal}</button>` : `<a class="btn" href="${esc(a.site)}" target="_blank" rel="noopener">${T.agGet} ↗</a>`}
-    </div><div class="ag-note">${agentNote(a.id)}</div></div>`;
-  }).join('');
+      ${sel ? `<button class="btn primary" data-test="${a.id}" ${!a.ready || S.running ? 'disabled' : ''}>${T.agTest}</button>` : `<button class="btn primary" data-agent="${a.id}" ${S.running ? 'disabled' : ''}>${a.ready ? T.agChooseTest : T.agChoose}</button>`}
+      ${brief && a.cli ? '' : a.cli ? `<button class="btn" data-launch="${a.id}">${T.agTerminal}</button>` : `<a class="btn" href="${esc(a.site)}" target="_blank" rel="noopener">${T.agGet} ↗</a>`}
+    </div>${brief && !a.ready ? agentHelp(a.id) : ''}<div class="ag-note">${agentNote(a.id)}</div></div>`;
 }
+// How to install and sign in, for the programs that have a one-line installer.
+const agentHelp = (id) => {
+  const win = S.env.platform === 'win32';
+  const cmd = { claude: win ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash', codex: 'npm install -g @openai/codex' }[id];
+  return cmd ? `<details class="meta" style="white-space:normal"><summary>${T.agHow}</summary><p style="margin:6px 0">${T.agHow1(win)}</p><code class="cmd">${esc(cmd)}</code><p style="margin:6px 0">${T.agHow2}</p><code class="cmd">${id === 'codex' ? 'codex login' : 'claude'}</code></details>` : '';
+};
 
 function renderAnswers() {
   if (editing('#answersForm')) return;
@@ -818,7 +933,7 @@ function renderAnswers() {
   const a = { ...(S.answers || {}), ...S.anDraft };
   const keys = S.answerKeys || [];
   const rows = keys.map((k) => `<label class="field" style="margin:0">${T.anKeys[k] || k}${k === 'coverLetter' ? `<textarea data-answer="${k}" style="min-height:90px">${esc(a[k] || '')}</textarea>` : `<input data-answer="${k}" value="${esc(a[k] || '')}" spellcheck="false" placeholder="${/File$/.test(k) ? 'C:\\…\\file.pdf' : ''}">`}</label>`).join('');
-  $('answersForm').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">${rows}</div>
+  $('answersForm').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px">${rows}</div>
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" data-answers="save">${T.anSave}</button></div><div class="ag-note">${S.anMsg ? `<span style="color:${S.anErr ? 'var(--rejected)' : 'var(--responded)'}">${esc(S.anMsg)}</span>` : ''}</div>`;
 }
 
@@ -888,10 +1003,28 @@ const sourceNote = (id) => {
     : `<span style="color:var(--rejected)">${esc(T.srcFail[r.reason] || T.srcFail.other)}</span>${r.detail ? `<details><summary>${T.agDetail}</summary><pre>${esc(r.detail)}</pre></details>` : ''}`;
 };
 
+// Saves what is typed on an AI card. Fields that are not shown there are left alone.
+async function saveAgentFields(id) {
+  const d = S.agDraft[id] || {};
+  let r = { ok: true };
+  if (d.url !== undefined || d.model !== undefined) r = await post('/api/agent/options', { agent: id, model: d.model ?? S.agents[id].model, baseUrl: d.url ?? S.agents[id].baseUrl });
+  if (r.ok) { delete d.url; delete d.model; if (d.key?.trim()) { r = await post('/api/agent/key', { agent: id, key: d.key }); if (r.ok) delete d.key; } }
+  S.tests[id] = r.ok ? { saved: true } : { ok: false, reason: 'other', detail: r.error };
+  return r.ok;
+}
+async function testAgentNow(id) {
+  if (Object.values(S.agDraft[id] || {}).some((v) => v !== undefined) && !(await saveAgentFields(id))) return load();
+  S.testing = id; render();
+  S.tests[id] = await post('/api/agent/test', { agent: id });
+  S.testing = null;
+  return load();
+}
+
 const agentNote = (id) => {
   if (S.testing === id) return `<span class="spin on"></span> ${T.agTesting}`;
   const r = S.tests[id];
-  if (!r) return '';
+  if (!r) return S.agent === id && S.agents?.[id] && !S.agents[id].ready ? `<span style="color:var(--rejected)">${S.agents[id].endpoint ? T.agNeedUrl : S.agents[id].apiKey === false ? T.agNeedKey : T.agFail.missing}</span>` : '';
+  if (r.saved) return `<span style="color:var(--responded)">${T.agSaved}</span>`;
   return r.ok ? `<span style="color:var(--responded)">${T.agOk(Math.max(1, Math.round(r.ms / 1000)))}</span>`
     : `<span style="color:var(--rejected)">${esc(T.agFail[r.reason] || T.agFail.other)}</span>${r.detail ? `<details><summary>${T.agDetail}</summary><pre>${esc(r.detail)}</pre></details>` : ''}`;
 };
@@ -952,18 +1085,268 @@ function followCard(i) {
     <div class="acts"><button class="btn" data-rvcopy="${i.id}">${T.rvCopy}</button><button class="btn" data-rvmail="${i.id}">${T.rvMail}</button><button class="btn primary" data-review="sent" data-id="${i.id}">${T.rvSent}</button><button class="btn" data-review="reject" data-id="${i.id}">${T.rvDrop}</button></div></div>`;
 }
 
+// Setup card on the Today page: what is done, and the way back into the guide.
 function renderSetup() {
   const r = S.ready;
   $('setupCard').style.display = !r || r.ready ? 'none' : 'block';
-  if (!r || r.ready || editing('#setupSteps')) return;
-  const profileDone = r.profile && r.sources;
-  const d = S.draft;
-  const field = (k, label, area = true) => `<label class="field">${label}${area ? `<textarea data-draft="${k}">${esc(d[k] || '')}</textarea>` : `<input data-draft="${k}" value="${esc(d[k] || '')}">`}</label>`;
-  $('setupSteps').innerHTML = `<div class="su-step ${r.agent ? 'done' : ''}"><span class="su-n">${r.agent ? '✓' : '1'}</span><div class="su-body"><h3>${T.suAgent}</h3>${r.agent ? '' : `<p>${T.suAgentDo}</p><button class="btn primary" data-go="agents">${T.suGo}</button>`}</div></div>
-    <div class="su-step ${profileDone ? 'done' : ''}"><span class="su-n">${profileDone ? '✓' : '2'}</span><div class="su-body"><h3>${T.suProfile}</h3>${profileDone ? '' : `<p>${T.suProfileDo}</p>
-      ${field('cv', T.suCv)}<div class="acts" style="margin-bottom:12px"><button class="btn" data-suread ${r.agent && !S.running ? '' : 'disabled'}>${S.reading ? T.suReading : T.suRead}</button></div>
-      ${field('summary', T.suSummary)}${field('facts', T.suFacts)}${field('languages', T.suLangs)}${field('keywords', T.suKeywords)}
-      <div class="acts"><button class="btn primary" data-susave>${T.suSave}</button></div><div class="bad-line" id="suErr" style="margin-top:8px;color:var(--rejected);font-size:12px"></div>`}</div></div>`;
+  if (!r || r.ready) return;
+  $('setupSteps').innerHTML = `${readyLines()}<div class="acts" style="margin-top:12px"><button class="btn primary" data-guide="open">${T.gdResume}</button></div>`;
+}
+const readyLines = () => ['agent', 'profile', 'sources'].map((k, i) => `<div class="su-step ${S.ready?.[k] ? 'done' : ''}"><span class="su-n">${S.ready?.[k] ? '✓' : i + 1}</span><div class="su-body"><h3>${T.gdCheck[k]}</h3></div></div>`).join('');
+
+// ---- import, on the Tools page and in the guide ---------------------------------
+const IMP_FIELDS = ['company', 'role', 'status', 'date', 'url', 'notes', 'score', 'location', 'contact'];
+const STATE_IDS = ['Evaluated', 'Applied', 'Responded', 'Interview', 'Offer', 'Rejected', 'SKIP', 'Discarded'];
+const readFile = (file) => new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(String(r.result).split(',')[1] || ''); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
+
+function importTable(x, i) {
+  const opt = (v, label, on) => `<option value="${v}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
+  const cols = IMP_FIELDS.map((f) => `<label class="field">${T.impField[f]}<select data-impmap="${i}|${f}">${opt(-1, '—', x.map[f] === undefined)}${x.headers.map((h, c) => opt(c, h || T.impColumn(c + 1), x.map[f] === c)).join('')}</select></label>`).join('');
+  const unknown = x.statuses.filter((v) => !v.known || v.unsure).length;
+  const states = x.statuses.map((v, k) => `<label class="field">${esc(v.raw)} (${v.count})${v.known && !v.unsure ? '' : ` · <span style="color:var(--warn)">${v.known ? T.impUnsure : T.impUnknown}</span>`}<select data-impstate="${i}|${k}">${STATE_IDS.map((id) => opt(id, pick(BI.status[id]) || id, v.state === id)).join('')}</select></label>`).join('');
+  const said = x.recognised && !x.skip ? [x.statuses.length ? `${T.impReads} ${x.statuses.slice(0, 12).map((v) => `${esc(v.raw)} → ${pick(BI.status[v.state])}`).join('，')}${x.statuses.length > 12 ? ' …' : ''}` : '', x.noStatus ? T.impNoStatus(pick(BI.status[x.noStatus])) : '', x.noDate ? `<span style="color:var(--warn)">${T.impNoDate(x.noDate)}</span>` : ''].filter(Boolean) : [];
+  const need = !x.recognised || unknown || x.dateAmbiguous;
+  return `<details class="map-table" data-imptable="${i}" ${(S.imp.open?.[x.key] ?? (need && i < 3)) ? 'open' : ''}><summary><b>${esc(x.key)}</b> · ${x.recognised ? T.impRows(x.rows) : `<span style="color:var(--warn)">${T.impNotRead}</span>`}${x.skip ? ` · ${T.impSkipped}` : ''}${x.recognised && unknown ? ` · <span style="color:var(--warn)">${T.impUnknownN(unknown)}</span>` : ''}${said.map((l) => `<div class="meta" style="white-space:normal">${l}</div>`).join('')}</summary>
+    <div class="sample"><table><tr>${x.headers.map((h, c) => `<th>${esc(h || T.impColumn(c + 1))}</th>`).join('')}</tr>${x.sample.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>
+    <p class="meta" style="white-space:normal;margin:0 0 8px">${T.impMapDo}</p><div class="two-col">${cols}</div>
+    ${x.dateAmbiguous ? `<label class="field">${T.impDate}<select data-impday="${i}">${opt(1, T.impDayFirst, x.dayFirst)}${opt(0, T.impMonthFirst, !x.dayFirst)}</select></label>` : ''}
+    ${x.recognised && x.noStatus ? `<label class="field">${T.impNoStatusDo}<select data-impnostatus="${i}">${STATE_IDS.map((id) => opt(id, pick(BI.status[id]) || id, x.noStatus === id)).join('')}</select></label>` : ''}
+    ${states ? `<p class="meta" style="white-space:normal;margin:6px 0 8px">${T.impStateDo}</p><div class="two-col">${states}</div>` : ''}
+    <label class="check"><input type="checkbox" data-impskip="${i}" ${x.skip ? 'checked' : ''}> ${T.impSkip}</label></details>`;
+}
+const rowList = (list) => `<ul class="checks" style="margin:8px 0 0">${list.map((x) => `<li>${esc(x.company)} · ${esc(x.role)} <span class="meta">(${x.matches.startsWith('#') ? esc(x.matches) : T.impEarlier}${x.matchRole ? `: ${esc(x.matchRole)}` : ''})</span></li>`).join('')}</ul>`;
+function importPanel() {
+  const { res: r, busy, err } = S.imp;
+  const rows = (r?.sample || []).slice(0, S.guide ? 5 : 40).map((x) => `<div class="item"><div class="grow"><div class="t1">${esc(x.company)}</div><div class="t2">${esc(x.role)}</div></div><div style="text-align:right">${pill(x.status)}<div class="meta">${esc(x.date)}</div></div></div>`).join('');
+  // A tracker with our own columns can be used where it is; a copy uploaded by the browser cannot.
+  const native = !S.imp.uploaded && r?.sources.length === 1 && r.sources[0].native ? r.sources[0].file : null;
+  return `<p class="meta" style="white-space:normal;margin:0 0 10px">${T.impHelp}</p>
+    <div class="toolbar" style="padding:0;border:0;gap:8px"><button class="btn" data-pick="table">${T.impChoose}</button><input type="file" data-file="table" accept=".xlsx,.xlsm,.csv,.tsv,.json,.md,.markdown,.db,.sqlite,.sqlite3" hidden>
+      <label class="search"><input id="impPath" type="text" spellcheck="false" value="${esc(S.imp.path)}" placeholder="${T.impPh}" aria-label="${T.impPh}"></label>
+      <button class="btn" data-imp="preview" ${busy ? 'disabled' : ''}>${T.impPreview}</button><button class="btn primary" data-imp="write" ${busy || !r || r.added || !r.fresh ? 'disabled' : ''}>${T.impWrite}</button></div>
+    <div style="margin-top:12px">${busy ? '<span class="spin on"></span>' : ''}${err ? `<div class="err" style="display:block">${esc(err)}</div>` : ''}
+    ${r ? `<div class="status-line" style="margin-bottom:8px;flex-wrap:wrap"><b>${r.added ? T.impDone(r.added.length) : T.impFiles(r.files, r.sources.length)}</b>${r.added ? '' : ` · ${T.impCounts(r.fresh, r.duplicates)}`}</div>
+      ${native && !r.added ? `<div class="sources-line"><div class="grow t2" style="display:block">${T.impNative}</div><button class="btn" data-tracker="${esc(native)}">${T.impUse}</button></div>` : ''}
+      ${r.errors.map((e) => `<div class="meta" style="white-space:normal;color:var(--rejected)">${esc(e)}</div>`).join('')}
+      ${r.added ? '' : r.tables.map(importTable).join('')}
+      ${r.added || !r.duplicates ? '' : `<details class="map-table"><summary>${S.imp.all ? T.impDupAll(r.duplicates) : T.impDup(r.duplicates)}</summary>${rowList(r.skipped)}</details><label class="check"><input type="checkbox" data-impall ${S.imp.all ? 'checked' : ''}> ${T.impAll}</label>`}
+      ${r.added || !r.similarCount ? '' : `<details class="map-table"><summary>${T.impSimilar(r.similarCount)}</summary>${rowList(r.similar)}</details>`}
+      <div style="margin-top:8px">${rows || (r.added || r.tables.length ? '' : `<div class="empty">${T.impNone}</div>`)}</div>` : ''}</div>`;
+}
+function renderImport() {
+  const box = S.guide ? (S.guide === 'data' ? $('guideImport') : null) : S.view === 'tools' ? $('impBox') : null;
+  if (S.guide) $('impBox').innerHTML = '';
+  if (box && !(editing(`#${box.id}`) && document.activeElement.id === 'impPath')) box.innerHTML = importPanel();
+}
+async function runImport(what) {
+  const im = S.imp;
+  if (!im.path.trim()) { im.err = T.impNoPath; return renderImport(); }
+  if (!im.uploaded) store('ap-import-path', im.path);
+  im.busy = true; im.err = ''; document.activeElement?.blur(); renderImport();
+  const r = await post(`/api/import/${what}`, { path: im.path.trim(), fixes: im.fixes, all: Boolean(im.all) });
+  im.busy = false;
+  if (r.ok) im.res = r; else im.err = r.error;
+  if (r.added) { if (S.guide) $('guideBody').dataset.at = ''; im.fixes = {}; im.all = false; if (im.uploaded) { im.uploaded = false; im.path = ''; } await load(); }
+  renderImport(); if (S.guide) renderGuide();
+}
+async function onImportChange(e) {
+  const { impmap, impstate, impskip, impday, impnostatus, impall, file } = e.target.dataset;
+  if (impall !== undefined) { S.imp.all = e.target.checked; return runImport('preview'); }
+  if (file === 'table') {
+    const f = e.target.files[0];
+    if (!f) return;
+    S.imp = { path: '', fixes: {}, res: null, busy: true, err: '' }; renderImport();
+    if (f.size > 25e6) { S.imp.busy = false; S.imp.err = T.fileBig; return renderImport(); }
+    const r = await post('/api/import/upload', { name: f.name, data: await readFile(f) }).catch((x) => ({ ok: false, error: x.message }));
+    S.imp.busy = false;
+    if (!r.ok) { S.imp.err = r.error; return renderImport(); }
+    Object.assign(S.imp, { path: r.path, uploaded: true });
+    return runImport('preview');
+  }
+  const at = impmap ?? impstate ?? impskip ?? impday ?? impnostatus;
+  if (at === undefined) return;
+  const [i, k] = at.split('|');
+  const x = S.imp.res.tables[i];
+  // What the table shows now is the starting point, so one change keeps the other guesses.
+  const fix = S.imp.fixes[x.key] ||= { map: { ...x.map }, statuses: Object.fromEntries(x.statuses.filter((v) => v.known && !v.unsure).map((v) => [v.raw, v.state])), ...(x.dateAmbiguous ? { dayFirst: x.dayFirst } : {}) };
+  if (impmap !== undefined) {
+    const c = Number(e.target.value);
+    for (const f of IMP_FIELDS) if (f !== k && fix.map[f] === c) fix.map[f] = -1;
+    fix.map[k] = c;
+    for (const f of IMP_FIELDS) fix.map[f] ??= -1;
+    if (k === 'status') fix.statuses = {};
+    if (k === 'date') delete fix.dayFirst; // another column, another order
+  }
+  if (impstate !== undefined) fix.statuses[x.statuses[k].raw] = e.target.value;
+  if (impnostatus !== undefined) fix.noStatus = e.target.value;
+  if (impskip !== undefined) fix.skip = e.target.checked;
+  if (impday !== undefined) fix.dayFirst = e.target.value === '1';
+  S.imp.open = Object.fromEntries([...document.querySelectorAll('[data-imptable]')].map((d) => [S.imp.res.tables[d.dataset.imptable].key, d.open]));
+  const focus = Object.entries(e.target.dataset)[0];
+  await runImport('preview');
+  document.querySelector(`[data-${focus[0]}="${focus[1]}"]`)?.focus();
+}
+async function changeTracker(path) {
+  const r = await post('/api/tracker/use', { path });
+  if (r.ok) S.imp = { path: '', fixes: {}, res: null, busy: false, err: '' }; else S.imp.err = r.error;
+  if (S.guide === 'data') $('guideBody').dataset.at = ''; // the line with the current file changes
+  await load(); renderImport();
+}
+
+// First-run guide: install check and folder, existing tracker, AI, CV, personal details, preferences, sources, first search. S.guide is the open step, null when closed.
+const GUIDE = ['folder', 'data', 'agent', 'profile', 'info', 'prefs', 'sources', 'done'];
+// Someone who has done nothing yet starts at the tracker; others at the first thing missing.
+const nextGuideStep = () => (!S.rows.length && S.ready && !S.ready.agent && !S.ready.profile ? 'data' : ['agent', 'profile', 'sources'].find((k) => !S.ready?.[k]) || 'done');
+function openGuide(step = nextGuideStep()) {
+  S.guide = step; S.gdErr = '';
+  if (step === 'prefs' && !S.prefs) S.prefs = Object.fromEntries(Object.entries(S.preferences || {}).map(([k, v]) => [k, k === 'dimensions' ? v : (v || []).join('\n')]));
+  S.draft.keywords ??= (S.sources.find((s) => s.on && s.keywords.length)?.keywords || []).join('\n');
+  document.activeElement?.blur();
+  closeDrawer(); render();
+  $('setup').scrollTop = 0;
+  $('guideTitle')?.focus();
+}
+function closeGuide() {
+  store('ap-guide-off', S.home?.path || '');
+  S.guide = null; render();
+}
+// Opens by itself only for someone with no applications yet, and not again after "Later".
+function autoGuide() {
+  if (S.home.setup) { if (S.guide !== 'folder') openGuide('folder'); return; }
+  if (S.guide === undefined && S.ready && !S.ready.ready && !S.rows.length && read('ap-guide-off') !== S.home.path) openGuide();
+}
+const draftField = (k, label, height = 96) => `<label class="field">${label}<textarea data-draft="${k}" style="min-height:${height}px">${esc(S.draft[k] || '')}</textarea></label>`;
+const infoValue = (k) => S.info[k] ?? (k === 'signName' ? S.candidateName : S.answers[k]) ?? '';
+const infoField = (k, type = 'text') => `<label class="field">${T.anKeys[k] || T.gdSign}<input data-info="${k}" type="${type}" value="${esc(infoValue(k))}" autocomplete="off" spellcheck="false"></label>`;
+const prefField = (k, ph, height = 72) => `<label class="field">${T.prefs[k]}<textarea data-pref="${k}" placeholder="${esc(ph)}" style="min-height:${height}px">${esc(S.prefs?.[k] || '')}</textarea></label>`;
+const guideBody = {
+  data: () => `<p class="lead">${T.gdDataDo}</p><ul class="checks"><li><b>✓</b>${T.gdTracker(esc(S.tracker?.path || ''), S.rows.length)}${S.tracker?.own === false ? ` <button class="btn" data-tracker="own" style="padding:2px 9px">${T.gdTrackerOwn}</button>` : ''}</li></ul><h2>${T.impTitle}</h2><div id="guideImport"></div>`,
+  info: () => `<p class="lead">${T.gdInfoDo}</p><h2>${T.gdInfoBasic}</h2><div class="two-col">${['firstName', 'lastName', 'email', 'phone', 'address', 'postalCode', 'city', 'country', 'nationality', 'linkedin', 'website'].map((k) => infoField(k)).join('')}</div>
+    <h2>${T.gdInfoStudy}</h2><div class="two-col">${['university', 'degree', 'fieldOfStudy', 'graduationDate', 'availableFrom', 'duration', 'workAuthorization', 'needsVisa'].map((k) => infoField(k)).join('')}</div>
+    <h2>${T.gdInfoLetter}</h2>${infoField('signName')}<p class="meta" style="white-space:normal">${T.gdInfoMore}</p>`,
+  prefs: () => `<p class="lead">${T.gdPrefsDo}</p><h2>${T.gdPrefsSoft}</h2><div class="two-col">${prefField('likes', T.prefPh.likes)}${prefField('dislikes', T.prefPh.dislikes)}</div>${prefField('locations', T.prefPh.locations, 52)}
+    <h2>${T.gdPrefsHard}</h2><div class="two-col">${prefField('excludeCompanies', T.prefPh.excludeCompanies)}${prefField('excludeLocations', T.prefPh.excludeLocations)}${prefField('excludeKeywords', T.prefPh.excludeKeywords)}${prefField('forbiddenClaims', T.prefPh.forbiddenClaims)}</div>
+    ${S.prefs?.dimensions?.length ? `<h2>${T.gdWeights}</h2><p class="meta" style="white-space:normal;margin-bottom:8px">${T.gdWeightsDo}</p><div class="two-col">${S.prefs.dimensions.map((d, i) => `<label class="field">${esc(T.dims[d.id] || d.label)}<input type="number" min="0" max="100" data-weight="${i}" value="${esc(d.weight)}"></label>`).join('')}</div>` : ''}`,
+  agent: () => {
+    // Installed first, so the usual choice is at the top.
+    const cards = Object.values(S.agents || {}).sort((a, b) => Number(b.ready) - Number(a.ready));
+    return `<p class="lead">${T.gdAgentDo}</p><button class="btn" data-act="agent-refresh">${T.agRefresh}</button><div class="grid tasks">${cards.map((a) => agentCard(a, true)).join('')}</div>`;
+  },
+  profile: () => {
+    const open = S.gdManual || S.draft.facts || S.draft.summary;
+    return `<p class="lead">${T.gdProfileDo}</p><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><button class="btn ${S.draft.cv ? '' : 'primary'}" data-pick="cv" ${S.cvBusy ? 'disabled' : ''}>${S.cvBusy ? '<span class="spin on"></span>' : ''}${T.gdCvPick}</button><input type="file" data-file="cv" accept=".pdf,.docx,.txt,.md" hidden>${S.cvName ? `<span class="meta" style="white-space:normal;overflow-wrap:anywhere">${T.gdCvGot(esc(S.cvName))}</span>` : ''}</div>${draftField('cv', T.suCv, open ? 80 : 170)}
+      <p class="meta" style="white-space:normal;margin-bottom:10px">${T.gdPrivacy}</p>
+      <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn ${open || !S.draft.cv ? '' : 'primary'}" data-suread ${S.ready?.agent && !S.running && !S.reading ? '' : 'disabled'}>${S.reading ? `<span class="spin on"></span> ${T.suReading}` : T.suRead}</button><button class="btn" data-guide="sent" ${S.draft.cv ? '' : 'disabled'}>${T.gdSent}</button>${open ? '' : `<button class="btn" data-guide="manual">${T.gdManual}</button>`}</div>
+      ${S.gdSent === undefined ? '' : `<label class="field">${T.gdSentTitle}<textarea readonly style="min-height:150px">${esc(S.gdSent)}</textarea></label>`}
+      ${S.gdRemoved === undefined ? '' : `<p class="meta" style="white-space:normal;margin-bottom:12px">${T.gdRemoved(S.gdRemoved)}</p>`}
+      ${open ? draftField('summary', T.suSummary, 64) + draftField('facts', T.suFacts, 130) + draftField('languages', T.suLangs, 56) : ''}`;
+  },
+  sources: () => {
+    const free = S.sources.filter((s) => !s.search && !s.keys.length && !s.caution);
+    const extra = S.sources.filter((s) => s.on && !free.includes(s));
+    return `<p class="lead">${T.gdSourcesDo}</p>${draftField('keywords', T.suKeywords)}
+      <div>${[...free, ...extra].map((s) => `<div class="sources-line"><div class="grow"><div class="t1">${esc(s.label)}</div><div class="t2">${s.academic ? `${T.srcAcademic} · ` : ''}${s.noTerms ? T.srcAll : T.srcNoKey}</div></div>${s.on ? `<span class="pill s-Responded">${T.srcOn}</span>` : ''}${s.search ? '' : `<button class="btn ${s.on ? '' : 'primary'}" data-guidesrc="${s.id}" aria-label="${s.on ? T.srcDisable : T.srcEnable} ${esc(s.label)}">${s.on ? T.srcDisable : T.srcEnable}</button>`}</div>`).join('')}</div>
+      <p class="meta" style="white-space:normal;margin-top:10px">${T.gdMoreSources}</p>`;
+  },
+  done: () => `<p class="lead">${S.ready?.ready ? T.gdDoneDo : T.gdNotDone}</p>${readyLines()}<p class="meta" style="white-space:normal;margin-top:12px">${T.gdTips}</p>`,
+};
+const installChecks = () => {
+  const e = S.env;
+  const line = (ok, text) => `<li><b class="${ok ? '' : 'no'}">${ok ? '✓' : '!'}</b>${text}</li>`;
+  return line(true, T.gdInstalled(esc(e.version || ''), e.desktop)) + (e.desktop ? '' : line(true, `Node.js ${esc(e.node || '')}`)) + line(e.browser, e.browser ? T.gdBrowser : T.gdNoBrowser);
+};
+function renderGuide() {
+  const step = S.guide;
+  $('setup').classList.toggle('on', Boolean(step));
+  document.querySelector('.app').inert = Boolean(step);
+  if (!step) { $('guideBody').innerHTML = ''; $('guideBody').dataset.at = ''; return; }
+  $('guideLang').textContent = T.lang;
+  $('guideClose').style.display = S.home?.setup ? 'none' : '';
+  const at = GUIDE.indexOf(step);
+  $('guideSteps').innerHTML = GUIDE.map((k, i) => `<li class="${i === at ? 'on' : ''} ${i < at && (!['agent', 'profile', 'sources'].includes(k) || S.ready?.[k]) ? 'done' : ''}" ${i === at ? 'aria-current="step"' : ''}><button data-guidestep="${k}" title="${T.gdSteps[k]}" ${S.home?.setup || S.reading ? 'disabled' : ''}>${i + 1}. ${T.gdSteps[k]}</button></li>`).join('');
+  const key = `${step}-${LANG}`;
+  const same = $('guideBody').dataset.at === key;
+  if (!(same && (step === 'folder' || step === 'data' || editing('#guideBody')))) { // keep what is being typed
+    const focus = same && document.activeElement?.closest('#guideBody') ? [...$('guideBody').querySelectorAll('button')].indexOf(document.activeElement) : -1;
+    const typed = step === 'folder' ? $('homeSetupPath')?.value : undefined; // kept when the language changes
+    $('guideBody').dataset.at = key;
+    $('guideBody').innerHTML = `<h1 id="guideTitle" tabindex="-1">${T.gdTitle[step]}</h1>${step === 'folder' ? `<ul class="checks">${installChecks()}</ul><h2>${T.gdStore}</h2><p class="lead">${T.setupSub}</p><div id="homeSetup"></div><p class="meta" style="white-space:normal;margin-top:10px">${T.setupNote}</p>` : guideBody[step]()}`;
+    if (step === 'folder') homeForm('homeSetup', typed ?? (S.home.setup ? S.home.suggested.home : S.home.path));
+    if (step === 'data') renderImport();
+    if (focus >= 0) $('guideBody').querySelectorAll('button')[focus]?.focus();
+  }
+  const ok = { agent: S.ready?.agent, sources: S.ready?.sources, done: S.ready?.ready }[step];
+  const next = { profile: T.suSave, info: T.suSave, prefs: T.suSave, done: T.gdStart }[step] || T.gdNext;
+  $('guideFoot').innerHTML = S.home?.setup ? '' : `${step === 'folder' ? '' : `<button class="btn" data-guide="back">${T.gdBack}</button>`}
+    <span class="hint" role="status">${S.gdErr ? `<span class="bad-line">${esc(S.gdErr)}</span>` : ok === false ? T.gdNeed[step] || '' : ''}</span>
+    ${step === 'done' ? `<button class="btn" data-guide="close">${T.gdLook}</button>` : ok === false || step === 'info' || step === 'prefs' || (step === 'profile' && !S.ready?.profile) ? `<button class="btn" data-guide="skip">${T.gdSkip}</button>` : ''}
+    <button class="btn primary" data-guide="next" ${ok === false || S.reading || S.testing || (step === 'done' && S.running) ? 'disabled' : ''}>${next}</button>`;
+}
+async function guideAction(what) {
+  const move = (n) => openGuide(GUIDE[Math.min(GUIDE.length - 1, Math.max(0, GUIDE.indexOf(S.guide) + n))]);
+  if (what === 'open') return openGuide();
+  if (what === 'close') return closeGuide();
+  if (what === 'lang') return switchLang();
+  if (what === 'back') return move(-1);
+  if (what === 'skip') {
+    // Skipped is not saved: what is already in the profile wins next time; finds from the CV for empty items stay.
+    if (S.guide === 'info') for (const k of Object.keys(S.info)) if (k === 'signName' ? S.candidateName : S.answers[k]) delete S.info[k];
+    if (S.guide === 'prefs') S.prefs = null;
+    return move(1);
+  }
+  if (what === 'sent') { document.activeElement?.blur(); const r = await post('/api/profile/redact', { text: S.draft.cv || '' }); if (r.ok) { S.gdSent = r.text; S.gdRemoved = r.removed; } else S.gdErr = r.error; return renderGuide(); }
+  if (what === 'manual') { S.gdManual = true; return renderGuide(); }
+  if (S.guide === 'profile') {
+    document.activeElement?.blur();
+    // Search terms are saved with the sources in the next step, not turned into a source here.
+    const { keywords, ...body } = draftRe();
+    const r = await post('/api/profile/save', { ...body, cvFile: Boolean(S.cvName) });
+    if (!r.ok) { S.gdManual = true; S.gdErr = r.error === 'summary and facts are required' ? T.gdNeedProfile : r.error; return renderGuide(); }
+    await load();
+  }
+  if (S.guide === 'info') {
+    document.activeElement?.blur();
+    // Only what this page shows; the other answers stay as they are.
+    const answers = Object.fromEntries([...document.querySelectorAll('[data-info]')].map((el) => el.dataset.info).filter((k) => k !== 'signName').map((k) => [k, infoValue(k)]));
+    const r = await post('/api/profile/details', { answers, name: infoValue('signName') });
+    if (!r.ok) { S.gdErr = r.error; return renderGuide(); }
+    S.info = {}; await load();
+  }
+  if (S.guide === 'prefs') {
+    document.activeElement?.blur();
+    const { dimensions, ...lists } = S.prefs;
+    const r = await post('/api/profile/preferences', { ...lists, weights: Object.fromEntries((dimensions || []).map((d) => [d.id, Number(d.weight)])) });
+    if (!r.ok) { S.gdErr = r.error; return renderGuide(); }
+    S.prefs = null; await load();
+  }
+  if (S.guide === 'sources') {
+    // Terms edited after a source was turned on here still reach it.
+    for (const id of S.gdOn || []) {
+      const s = S.sources.find((x) => x.id === id);
+      if (!s?.on || s.noTerms || s.multi) continue;
+      const r = await post('/api/source/save', { id, on: true, keywords: draftRe().keywords.split('\n') });
+      if (!r.ok) { S.gdErr = r.error; return renderGuide(); }
+    }
+    await load();
+  }
+  if (S.guide === 'done') {
+    closeGuide(); setView('today');
+    const r = await post('/api/run', { task: 'today', urls: '' });
+    if (!r.ok) log(`! ${r.error}`);
+    return;
+  }
+  move(1);
+}
+async function guideSource(id) {
+  const s = S.sources.find((x) => x.id === id);
+  const words = (S.draft.keywords || '').split('\n').map((w) => w.trim()).filter(Boolean);
+  if (!s.on && !s.noTerms && !s.multi && !words.length) { S.gdErr = T.gdNeedWords; return renderGuide(); }
+  document.activeElement?.blur();
+  // Turning off, or a source with terms of its own, keeps those terms.
+  const r = await post('/api/source/save', { id, on: !s.on, keywords: s.on || s.keywords.length ? s.keywords : words });
+  S.gdErr = r.ok ? '' : r.error;
+  if (r.ok && !s.on && !s.keywords.length) (S.gdOn ||= new Set()).add(id);
+  await load();
 }
 
 function renderToday() {
@@ -1000,10 +1383,11 @@ function renderTools() {
 function render() {
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[el.dataset.t]; });
   $('q').placeholder = T.search;
-  $('impPath').placeholder = T.impPh;
   $('langBtn').textContent = T.lang;
   $('themeBtn').textContent = T.theme;
   ({ today: renderToday, overview: renderOverview, applications: renderApps, followups: renderFollowups, activity: renderActivity, agents: renderAgents, sources: renderSources, settings: renderSettings, tools: renderTools })[S.view]?.();
+  if (S.view === 'tools' && !S.guide && !$('impBox').innerHTML) renderImport();
+  renderGuide();
 }
 
 function openDrawer(num) {
@@ -1061,16 +1445,18 @@ function homeForm(id, value) {
   $(id).innerHTML = `<div class="toolbar" style="padding:0;border:0;gap:8px"><label class="search"><input id="${id}Path" type="text" spellcheck="false" value="${esc(value)}"></label>
     <button class="btn primary" data-home="${id}" data-t="homeUse">${T.homeUse}</button></div><div class="home-check" id="${id}Check" style="margin-top:8px"></div>`;
   let t = null;
-  $(`${id}Path`).addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => checkHome(id), 350); });
+  $(`${id}Path`).addEventListener('input', () => { clearTimeout(t); $(`${id}Check`).textContent = ''; t = setTimeout(() => checkHome(id), 350); });
   checkHome(id);
 }
 async function checkHome(id) {
-  const path = $(`${id}Path`).value.trim();
+  const path = $(`${id}Path`)?.value.trim();
   const out = $(`${id}Check`);
+  if (!out) return; // the step was left before the timer ran
   out.classList.remove('warn');
   if (!path) { out.textContent = ''; return; }
   const r = await post('/api/home/check', { path });
-  out.textContent = !r.ok ? r.error : r.isFile ? T.homeIsFile : (r.hasProfile || r.hasTracker) ? T.homeFound(r.rows) : T.homeNew;
+  out.classList.toggle('warn', Boolean(r.problem));
+  out.textContent = !r.ok ? r.error : r.isFile ? T.homeIsFile : r.problem ? T.homeProblem : (r.hasProfile || r.hasTracker) ? T.homeFound(r.rows) : T.homeNew;
 }
 async function useHome(id) {
   const out = $(`${id}Check`);
@@ -1078,12 +1464,12 @@ async function useHome(id) {
   if (!r.ok) { out.textContent = r.error; out.classList.add('warn'); return; }
   out.textContent = T.homeSwitched(r.home) + (r.envOverride ? ` ${T.homeEnv}` : '');
   out.classList.toggle('warn', Boolean(r.envOverride));
-  load();
+  Object.assign(S, { draftFilled: false, prefs: null, info: {}, draft: {}, cvName: '', gdRemoved: undefined, gdSent: undefined, gdManual: false, gdOn: null, anDraft: {}, srcWords: {}, agDraft: {}, tests: {}, mailDraft: null, mailTest: null, imp: { path: '', fixes: {}, res: null, busy: false, err: '' } }); // the new folder has a profile of its own
+  await load();
+  if (id === 'homeSetup') openGuide('data');
 }
 function renderHome() {
   if (!S.home) return;
-  $('setup').classList.toggle('on', Boolean(S.home.setup));
-  if (S.home.setup) homeForm('homeSetup', S.home.suggested.home);
   $('homeNow').textContent = T.homeNow(S.home.path, T.homeSrc[S.home.source]);
   homeForm('homeTools', S.home.path);
 }
@@ -1093,7 +1479,8 @@ function fillDraft(c) {
   if (S.draftFilled || !c) return;
   S.draftFilled = true;
   const real = (s) => !/\breplace (with|this)\b|^these are the only/i.test(String(s).trim());
-  Object.assign(S.draft, { summary: real(c.summary) ? c.summary : '', facts: c.facts.filter(real).join('\n'), languages: c.languages.join('\n') });
+  const facts = c.facts.filter(real); // with none, the languages are the template's too
+  Object.assign(S.draft, { summary: real(c.summary) ? c.summary : '', facts: facts.join('\n'), languages: facts.length ? c.languages.join('\n') : '' });
 }
 
 const draftRe = () => Object.fromEntries(['summary', 'facts', 'languages', 'keywords', 'cv'].map((k) => [k, S.draft[k] || '']));
@@ -1107,17 +1494,20 @@ async function load() {
     const res = await fetch('/api/data', { cache: 'no-store' });
     if (!res.ok) throw new Error(await res.text());
     const d = await res.json();
-    Object.assign(S, { home: d.home, rows: d.rows, followDays: d.followUpDays, running: d.running, inbox: d.inbox || [], agents: d.agents, agent: d.agent, sources: d.sources || [], sites: d.sites || [], mail: d.mail || S.mail, answers: d.answers || {}, answerKeys: d.answerKeys || [], lastPrefill: d.lastPrefill, review: d.review || [], ready: d.ready, lastRun: d.lastRun });
+    Object.assign(S, { env: d.env || {}, tracker: d.tracker, preferences: d.preferences, candidateName: d.candidate?.name || '', home: d.home, rows: d.rows, followDays: d.followUpDays, running: d.running, inbox: d.inbox || [], agents: d.agents, agent: d.agent, sources: d.sources || [], sites: d.sites || [], mail: d.mail || S.mail, answers: d.answers || {}, answerKeys: d.answerKeys || [], lastPrefill: d.lastPrefill, review: d.review || [], ready: d.ready, lastRun: d.lastRun });
     fillDraft(d.candidate);
     $('updated').textContent = `${d.rows.length} ${T.rows} · ${new Date(d.generated).toLocaleTimeString()}`;
     $('err').style.display = 'none';
-    renderNav(); render(); renderHome();
+    renderNav(); render(); renderHome(); autoGuide();
   } catch (e) { $('err').textContent = e.message; $('err').style.display = 'block'; }
 }
 
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-go],[data-kpi],[data-filter],[data-stage],[data-period],[data-kind],[data-evtype],[data-day],[data-expand],[data-open],[data-close],[data-more],[data-task],[data-act],[data-agent],[data-launch],[data-imp],[data-home],[data-review],[data-rvcopy],[data-rvmail],[data-test],[data-key],[data-answers],[data-prefill],[data-rowsave],[data-rowadd],[data-addopen],[data-mail],[data-login],[data-siteremove],[data-srckey],[data-srcon],[data-srcsave],[data-srctest],[data-suread],[data-susave],#langBtn,#themeBtn,#scrim');
+  const t = e.target.closest('[data-go],[data-kpi],[data-filter],[data-stage],[data-period],[data-kind],[data-evtype],[data-day],[data-expand],[data-open],[data-close],[data-more],[data-task],[data-act],[data-agent],[data-agopt],[data-launch],[data-imp],[data-home],[data-review],[data-rvcopy],[data-rvmail],[data-test],[data-key],[data-answers],[data-prefill],[data-rowsave],[data-rowadd],[data-addopen],[data-mail],[data-login],[data-siteremove],[data-srckey],[data-srcon],[data-srcsave],[data-srctest],[data-suread],[data-guide],[data-guidestep],[data-guidesrc],[data-tracker],[data-pick],#langBtn,#themeBtn,#scrim');
   if (!t) return;
+  if (t.dataset.guide) return guideAction(t.dataset.guide);
+  if (t.dataset.guidestep) return openGuide(t.dataset.guidestep);
+  if (t.dataset.guidesrc) return guideSource(t.dataset.guidesrc);
   if (t.dataset.go) return setView(t.dataset.go);
   if (t.dataset.kpi) { S.filter = t.dataset.kpi; store('ap-filter', S.filter); S.stage = null; S.limit = 60; return setView(t.dataset.kpi === 'follow' ? 'followups' : 'applications'); }
   if (t.dataset.filter) { S.filter = t.dataset.filter; store('ap-filter', S.filter); S.stage = null; S.limit = 60; return render(); }
@@ -1130,19 +1520,9 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.open) return openDrawer(t.dataset.open);
   if (t.hasAttribute('data-close') || t.id === 'scrim') return closeDrawer();
   if (t.hasAttribute('data-more')) { S.limit += 100; return render(); }
-  if (t.dataset.imp) {
-    const path = $('impPath').value.trim();
-    store('ap-import-path', path);
-    $('impResult').innerHTML = '<span class="spin on"></span>';
-    const r = await post(`/api/import/${t.dataset.imp}`, { path });
-    if (!r.ok) { $('impResult').innerHTML = `<div class="err" style="display:block">${esc(r.error)}</div>`; return; }
-    const src = r.sources.map((x) => `<div class="meta" style="white-space:normal">${esc(x.file)}${x.sheet ? ` › ${esc(x.sheet)}` : ''}: ${x.rows}</div>`).join('');
-    const rows = r.sample.map((x) => `<div class="item"><div class="grow"><div class="t1">${esc(x.company)}</div><div class="t2">${esc(x.role)}</div></div>${pill(x.status)}</div>`).join('');
-    $('impResult').innerHTML = `<div class="status-line" style="margin-bottom:8px"><b>${T.impFiles(r.files, r.sources.length)}</b> · ${T.impCounts(r.fresh, r.duplicates)}${r.added ? ` · <b>${T.impDone(r.added.length)}</b>` : ''}</div>${src}${r.errors.map((e) => `<div class="meta" style="color:var(--rejected)">${esc(e)}</div>`).join('')}<div style="margin-top:8px">${rows || `<div class="empty">${T.impNone}</div>`}</div>`;
-    $('impWriteBtn').disabled = Boolean(r.added) || !r.fresh;
-    if (r.added) load();
-    return;
-  }
+  if (t.dataset.imp) return runImport(t.dataset.imp);
+  if (t.dataset.tracker) return changeTracker(t.dataset.tracker === 'own' ? null : t.dataset.tracker);
+  if (t.dataset.pick) { const f = document.querySelector(`[data-file="${t.dataset.pick}"]`); f.value = ''; return f.click(); }
   if (t.dataset.home) return useHome(t.dataset.home);
   if (t.dataset.review) {
     const id = t.dataset.id;
@@ -1164,17 +1544,19 @@ document.addEventListener('click', async (e) => {
     location.href = it.type === 'mail' ? mailUrl({ to: (String(d.from).match(/[^\s<>]+@[^\s<>]+/) || [''])[0], subject: /^re:/i.test(d.subject) ? d.subject : `Re: ${d.subject}`, body: d.reply || '' }) : mailUrl(d);
     return;
   }
-  if (t.dataset.test) {
-    S.testing = t.dataset.test; render();
-    S.tests[t.dataset.test] = await post('/api/agent/test', { agent: t.dataset.test });
-    S.testing = null;
+  if (t.dataset.test) return testAgentNow(t.dataset.test);
+  if (t.dataset.agopt) {
+    const id = t.dataset.agopt;
+    S.agDraft[id] = { ...S.agDraft[id], model: $(`model-${id}`).value, ...($(`url-${id}`) ? { url: $(`url-${id}`).value } : {}) };
+    document.activeElement?.blur();
+    await saveAgentFields(id);
     return load();
   }
   if (t.dataset.answers === 'save') {
     const answers = Object.fromEntries([...document.querySelectorAll('[data-answer]')].map((e) => [e.dataset.answer, e.value]));
     const r = await post('/api/answers', { answers });
     S.anMsg = r.ok ? T.srcSaved : r.error; S.anErr = !r.ok;
-    if (r.ok) S.anDraft = {};
+    if (r.ok) { S.anDraft = {}; for (const k of Object.keys(answers)) if (answers[k]) delete S.info[k]; }
     return load();
   }
   if (t.hasAttribute('data-addopen')) return openAdd();
@@ -1260,22 +1642,27 @@ document.addEventListener('click', async (e) => {
     return load();
   }
   if (t.hasAttribute('data-suread')) {
-    S.reading = true; document.activeElement?.blur(); renderSetup();
+    S.reading = true; S.gdErr = ''; document.activeElement?.blur(); renderGuide();
     const r = await post('/api/profile/draft', { text: S.draft.cv });
     S.reading = false;
-    if (r.ok) Object.assign(S.draft, { summary: r.draft.summary, facts: r.draft.facts.join('\n'), languages: r.draft.languages.join('\n'), keywords: r.draft.keywords.join('\n') });
-    renderSetup();
-    if (!r.ok && $('suErr')) $('suErr').textContent = r.error;
+    if (r.ok) { S.gdRemoved = r.removed; Object.assign(S.draft, { summary: r.draft.summary, facts: r.draft.facts.join('\n'), languages: r.draft.languages.join('\n'), keywords: r.draft.keywords.join('\n') }); }
+    else S.gdErr = r.error;
+    return renderGuide();
+  }
+  if (t.dataset.agent) {
+    const id = t.dataset.agent;
+    document.activeElement?.blur();
+    if (Object.keys(S.agDraft[id] || {}).length && !(await saveAgentFields(id))) return load();
+    await post('/api/agent/select', { agent: id });
+    await load();
+    return S.agents?.[id]?.ready ? testAgentNow(id) : undefined;
+  }
+  if (t.dataset.launch) {
+    const id = t.dataset.launch;
+    const r = await post('/api/agent/launch', { agent: id });
+    if (!r.ok) { S.tests[id] = { ok: false, reason: 'missing', detail: r.error }; render(); }
     return;
   }
-  if (t.hasAttribute('data-susave')) {
-    document.activeElement?.blur();
-    const r = await post('/api/profile/save', draftRe());
-    if (!r.ok && $('suErr')) { $('suErr').textContent = r.error; return; }
-    return load();
-  }
-  if (t.dataset.agent) { await post('/api/agent/select', { agent: t.dataset.agent }); return load(); }
-  if (t.dataset.launch) { await post('/api/agent/launch', { agent: t.dataset.launch }); return; }
   if (t.dataset.act === 'agent-refresh') { const r = await post('/api/agent/refresh'); if (r.agents) S.agents = r.agents; return render(); }
   if (t.dataset.task) {
     const urls = t.dataset.urls ? $('evalUrls').value : '';
@@ -1288,28 +1675,58 @@ document.addEventListener('click', async (e) => {
   }
   if (t.dataset.act === 'quit') { await post('/api/quit'); $('runState').textContent = T.bye; $('dot').classList.remove('on'); es.close(); return; }
   if (t.dataset.act) return post(`/api/${t.dataset.act}`);
-  if (t.id === 'langBtn') { LANG = LANG === 'zh' ? 'en' : 'zh'; store('ap-lang', LANG); T = I18N[LANG]; renderNav(); return render(); }
+  if (t.id === 'langBtn') return switchLang();
   if (t.id === 'themeBtn') {
     const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next; store('ap-theme', next);
   }
 });
+const switchLang = () => { LANG = LANG === 'zh' ? 'en' : 'zh'; store('ap-lang', LANG); T = I18N[LANG]; document.documentElement.lang = LANG; $('impBox').innerHTML = ''; renderNav(); render(); };
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeDrawer();
+  if (e.key === 'Escape') { if (S.guide) { if (!S.home?.setup) closeGuide(); } else closeDrawer(); }
   if (e.key === 'Enter' && e.target.dataset?.enter === 'rowsave') $('dBody').querySelector('[data-rowsave]').click();
 });
 $('q').addEventListener('input', (e) => { S.q = e.target.value; S.limit = 60; renderApps(); });
 $('reviewList').addEventListener('input', (e) => { const { edit, k } = e.target.dataset; if (edit) (S.edits[edit] ||= {})[k] = e.target.value; });
+for (const id of ['agentCards', 'guideBody']) $(id).addEventListener('input', (e) => { const [a, k] = (e.target.dataset.agdraft || '').split('|'); if (k) (S.agDraft[a] ||= {})[k] = e.target.value; });
 $('answersForm').addEventListener('input', (e) => { const k = e.target.dataset.answer; if (k) S.anDraft[k] = e.target.value; });
 $('sourceCards').addEventListener('input', (e) => { const id = e.target.dataset.srcwords; if (id) S.srcWords[id] = e.target.value; });
-$('setupSteps').addEventListener('input', (e) => { const { draft } = e.target.dataset; if (draft) S.draft[draft] = e.target.value; });
+$('guideBody').addEventListener('input', (e) => {
+  const { draft, info, pref, weight } = e.target.dataset;
+  if (draft) S.draft[draft] = e.target.value;
+  if (draft === 'cv') { S.gdSent = undefined; const b = document.querySelector('[data-guide=sent]'); if (b) b.disabled = !e.target.value; }
+  if (info) S.info[info] = e.target.value;
+  if (pref) S.prefs[pref] = e.target.value;
+  if (weight) S.prefs.dimensions[weight].weight = e.target.value;
+});
+// The CV is read by this program on this computer; it goes to the AI only when "Let the AI read it" is pressed.
+$('guideBody').addEventListener('change', async (e) => {
+  if (e.target.dataset.file !== 'cv' || !e.target.files[0]) return;
+  const f = e.target.files[0];
+  S.gdErr = ''; S.cvBusy = true; renderGuide();
+  const r = f.size > 12e6 ? { ok: false, error: T.fileBig } : await post('/api/cv/read', { name: f.name, data: await readFile(f) }).catch((x) => ({ ok: false, error: x.message }));
+  S.cvBusy = false;
+  if (r.ok) {
+    S.draft.cv = r.text; S.cvName = r.name; S.gdRemoved = undefined; S.gdSent = undefined;
+    const { fullName, ...found } = r.details;
+    // Found in the CV: offered on the next page for what is still empty.
+    for (const [k, v] of Object.entries(found)) if (!S.answers[k] && !S.info[k]) S.info[k] = v;
+    const name = fullName || [found.firstName, found.lastName].filter(Boolean).join(' ');
+    if (name && !S.candidateName) S.info.signName ||= name;
+  } else S.gdErr = T.cvErr[String(r.error).split(':')[0]] || r.error;
+  renderGuide();
+});
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== S.view && T.nav[v]) setView(v); });
 
 const theme = read('ap-theme'); if (theme) document.documentElement.dataset.theme = theme;
+document.documentElement.lang = LANG;
 $('updated').textContent = T.connecting;
-$('impPath').value = read('ap-import-path') || '';
-$('impPath').addEventListener('input', () => { $('impWriteBtn').disabled = true; });
+S.imp.path = read('ap-import-path') || '';
+for (const id of ['impBox', 'guideBody']) {
+  $(id).addEventListener('input', (e) => { if (e.target.id === 'impPath') { S.imp.path = e.target.value; S.imp.res = null; const b = document.querySelector('[data-imp=write]'); if (b) b.disabled = true; } });
+  $(id).addEventListener('change', onImportChange);
+}
 const es = new EventSource('/events');
 es.onopen = () => $('dot').classList.add('on');
 es.onerror = () => $('dot').classList.remove('on');

@@ -48,11 +48,14 @@ function dueRow(home, notes = '2026-10-01: sent to pat@example.com') {
 }
 
 test('the dsh patch disables every tool plugin and keeps sessions in the temporary folder', () => {
-  const config = '# == base\n- id: tools\n  name: x\n- id: tool-bash\r\n  name: y\n- id: sandbox\n- id: tool-new-thing\n- id: tool-bash\n';
+  const config = '# == base\n- id: tools\n  name: x\n- id: tool-bash\r\n  name: y\n- id: sandbox\n- id: tool-new-thing\n- id: tool-bash\n- id: tool-registry-native\n- id: tool-registry-ptc\n- id: mcp-resources\n';
   const patch = dshPatch(config, "C:/temp/o'k/sessions");
   assert.match(patch, /- id: tool-bash\n {2}disabled: true/);
   assert.match(patch, /- id: tool-new-thing\n {2}disabled: true/, 'a tool added later is disabled too');
   assert.equal(patch.match(/id: tool-bash/g).length, 1);
+  assert.match(patch, /- id: tool-registry-ptc\n {2}disabled: true/);
+  assert.match(patch, /- id: mcp-resources\n {2}disabled: true/);
+  assert.ok(!patch.includes('tool-registry-native'), 'dsh does not start without its registry');
   assert.ok(!/- id: tools\b/.test(patch), 'the tool registry stays');
   assert.ok(!patch.includes('id: sandbox'));
   assert.match(patch, /- id: session-projection-cache\n {2}disabled: true/, 'no copy of the prompt in the dsh cache');
@@ -228,13 +231,13 @@ test('a forbidden claim is rejected in the draft and again after editing', async
   const home = newHome();
   const row = dueRow(home);
   const profile = loadProfile(home);
-  profile.writing.forbiddenClaims = ['flow cytometry'];
+  profile.writing.forbiddenClaims = ['electron microscopy'];
   const v = validateFollowup(profile, row);
-  assert.throws(() => v({ subject: 'S', body: 'I have strong experience with flow cytometry and I am still interested in this role.' }), /forbidden claim/);
+  assert.throws(() => v({ subject: 'S', body: 'I have strong experience with electron microscopy and I am still interested in this role.' }), /forbidden claim/);
   await runToday({ home, profile, agent: 'claude', steps: ['followups'], ask: fakeAgent(profile), log: () => {}, today });
   const queue = new ReviewQueue(reviewFile(home));
   const trackerFile = join(home, 'data', 'applications.md');
-  assert.throws(() => applyDecision({ queue, id: queue.pending()[0].id, action: 'sent', edits: { body: 'I used flow cytometry daily.' }, home, profile, trackerFile, today }), /forbidden claim/);
+  assert.throws(() => applyDecision({ queue, id: queue.pending()[0].id, action: 'sent', edits: { body: 'I used electron microscopy daily.' }, home, profile, trackerFile, today }), /forbidden claim/);
   assert.equal(queue.pending().length, 1, 'still waiting');
 });
 
@@ -336,11 +339,11 @@ test('letters are drafted only for evaluated rows at the Apply score, once', asy
 });
 
 test('a letter with a placeholder or a forbidden claim is refused', () => {
-  const profile = { writing: { forbiddenClaims: ['flow cytometry'] } };
+  const profile = { writing: { forbiddenClaims: ['electron microscopy'] } };
   const check = validateLetter(profile, { num: 1, company: 'A', role: 'B', url: 'u' });
   assert.throws(() => check({ body: 'short' }), /too short/);
   assert.throws(() => check({ body: `${LETTER} Regards, [Your Name]` }), /placeholder/);
-  assert.throws(() => check({ body: `${LETTER} I used flow cytometry daily.` }), /forbidden claim/);
+  assert.throws(() => check({ body: `${LETTER} I used electron microscopy daily.` }), /forbidden claim/);
   assert.ok(check({ body: LETTER }).body.includes('Example Pharma'));
 });
 
@@ -356,7 +359,7 @@ test('an unreadable posting is handed over once instead of blocking the limit', 
 test('saving a letter writes new files, logs it, and never overwrites', async () => {
   const home = newHome();
   const profile = loadProfile(home);
-  profile.writing.forbiddenClaims = ['flow cytometry'];
+  profile.writing.forbiddenClaims = ['electron microscopy'];
   const trackerFile = join(home, 'data', 'applications.md');
   const output = join(home, 'output');
   const row = letterRow(home);
@@ -364,7 +367,7 @@ test('saving a letter writes new files, logs it, and never overwrites', async ()
   const add = () => queue.add({ type: 'letter', key: `letter:${row.num}:${queue.items.length}`, title: 't', payload: { num: row.num, company: 'Acme / Pharma', role: 'R', url: 'u', body: LETTER, issues: [] } });
   const save = (id, edits) => saveLetter({ queue, id, edits, home, profile, output, trackerFile, today: '2026-10-30', pdf: async () => false });
   const first = add();
-  await assert.rejects(save(first.id, { body: `${LETTER} I ran flow cytometry.` }), /forbidden claim/);
+  await assert.rejects(save(first.id, { body: `${LETTER} I ran electron microscopy.` }), /forbidden claim/);
   assert.equal(queue.get(first.id).status, 'pending');
   assert.ok(!existsSync(join(output, 'letters')), 'a refused letter writes nothing');
   const res = await save(first.id, { body: `${LETTER}\n\nEdited by me.` });
@@ -673,9 +676,9 @@ test('a parsed message keeps the fields the AI sees and flags auto replies', asy
 });
 
 test('the mail answer is checked and maps to a status', () => {
-  const check = validateMail({ writing: { forbiddenClaims: ['flow cytometry'] } });
+  const check = validateMail({ writing: { forbiddenClaims: ['electron microscopy'] } });
   assert.throws(() => check({ kind: 'positive', summary: '' }), /summary/);
-  assert.throws(() => check({ kind: 'positive', summary: 's', reply: 'I did flow cytometry.' }), /forbidden claim/);
+  assert.throws(() => check({ kind: 'positive', summary: 's', reply: 'I did electron microscopy.' }), /forbidden claim/);
   const v = check({ kind: 'weird', summary: 'They ask for a transcript.', needsReply: true, reply: 'Attached is my transcript, [document].' });
   assert.deepEqual([v.kind, v.needsReply], ['other', true]);
   assert.equal(check({ kind: 'rejection', summary: 's', needsReply: true, reply: '' }).needsReply, false, 'no reply text means no reply');
@@ -715,7 +718,7 @@ test('today checks the mailbox once, hands matched mail to the AI and logs it on
   assert.deepEqual([item.payload.kind, item.payload.num, item.payload.how], ['interview', row.num, 'address']);
   const again = await runToday({ home, profile, agent: 'codex', steps: ['mail'], ask, mail: { open: async () => client, parse }, log: () => {} });
   assert.equal(again.mail, 0, 'the same message is not sorted twice');
-  assert.throws(() => applyDecision({ queue, id: item.id, action: 'replied', edits: { reply: 'I ran flow cytometry' }, home, profile: { ...profile, writing: { forbiddenClaims: ['flow cytometry'] } }, trackerFile }), /forbidden claim/);
+  assert.throws(() => applyDecision({ queue, id: item.id, action: 'replied', edits: { reply: 'I ran electron microscopy' }, home, profile: { ...profile, writing: { forbiddenClaims: ['electron microscopy'] } }, trackerFile }), /forbidden claim/);
   const logged = applyDecision({ queue, id: item.id, action: 'replied', edits: { reply: 'Thank you, Tuesday works.' }, home, profile, trackerFile, today: '2026-10-30' });
   assert.equal(logged.status, 'Interview');
   const after = new Tracker(trackerFile).get(row.num);

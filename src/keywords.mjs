@@ -19,10 +19,18 @@ export function extractKeywords(reportText) {
   return out;
 }
 
+const NAMED = { eacute: 'é', egrave: 'è', ecirc: 'ê', euml: 'ë', agrave: 'à', acirc: 'â', auml: 'ä', ccedil: 'ç', icirc: 'î', iuml: 'ï', ocirc: 'ô', ouml: 'ö', oelig: 'œ', ugrave: 'ù', ucirc: 'û', uuml: 'ü', szlig: 'ß', aring: 'å', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', laquo: '«', raquo: '»', ndash: '–', mdash: '—', hellip: '…', bull: '•', middot: '·', euro: '€', deg: '°', micro: 'µ' };
+const point = (n, raw) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : raw);
+/** Numbered entities and the accents and signs common in French and German postings. */
+const entities = (s) => s
+  .replace(/&#(\d{1,7});/g, (m, n) => point(Number(n), m)).replace(/&#x([0-9a-f]{1,6});/gi, (m, n) => point(parseInt(n, 16), m))
+  .replace(/&([a-z]+);/gi, (m, n) => { const c = NAMED[n.toLowerCase()]; return !c ? m : /^[A-Z]/.test(n) ? c.toUpperCase() : c; });
+
 export const htmlToText = (html) => String(html || '')
   .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<script\b[\s\S]*?<\/script\s*>/gi, ' ').replace(/<style\b[\s\S]*?<\/style\s*>/gi, ' ')
   .replace(/<(br|\/p|\/li|\/h\d|\/div)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
   .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+  .replace(/&[^;\s]{2,10};/g, entities)
   .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
 
 const fold = (s) => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

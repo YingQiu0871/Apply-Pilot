@@ -1,6 +1,6 @@
 # Privacy Policy · 隐私策略
 
-Last updated / 最后更新：2026-10-31 (0.7.0)
+Last updated / 最后更新：2026-12-27 (0.11.0)
 
 Apply-Pilot is free, open-source software that runs on your own computer. It has no server, no account system, no analytics and no telemetry. The author receives no data from you.
 
@@ -17,11 +17,12 @@ Everything Apply-Pilot reads or writes stays in your data folder (`APPLY_PILOT_H
 - `.env`: API keys you add yourself or enter on the AI or Job sources page, and the mailbox address and app password, stored as plain text;
 - `profile.json` also holds the application answers you enter on the Settings page (name, contact details, nationality, dates, files, consent);
 - `mail.json`: the mail service, server name, how many days to look back, and how far the last check got;
-- `agent.json`: which AI agent you chose and when its connection test passed;
+- `agent.json`: which AI agent you chose, its model name and address if you set them, and when its connection test passed;
 - `data/review.json`: AI evaluations, draft follow-ups and cover letters waiting for your decision, and your past decisions;
 - `output/letters/`: the cover letters you save;
 - `browser/`: the separate browser profile with the sign-ins you made, and the list of those sites. It holds login cookies, is added to `.gitignore`, and should not be synced or shared. A small file there remembers the local port of the open prefill window, so the next prefill can use the same window;
-- `cv.md`: the CV text you paste during setup, if the file does not exist yet.
+- `cv.md` and `cv/`: the CV text you confirm during setup, and the CV file you chose. An older `cv.md` is kept as a backup.
+- `import-maps.json`: column names and statuses of tables you imported. A table picked in the panel is copied to the system's temporary folder, and deleted after the import or when the panel closes normally.
 
 One more small file sits outside the data folder: the per-user settings file (`%APPDATA%\Apply-Pilot\settings.json` on Windows, `~/Library/Application Support/Apply-Pilot/settings.json` on macOS, `~/.config/apply-pilot/settings.json` on Linux). It stores only the path of your data folder.
 
@@ -36,11 +37,12 @@ Apply-Pilot 读写的所有数据都放在你自己硬盘上的数据目录（`A
 - `.env`：你自己填写或在 AI 助手页、岗位来源页输入的 API key，以及邮箱地址和应用专用密码，以明文保存；
 - `profile.json` 还保存你在设置页填写的申请答案（姓名、联系方式、国籍、日期、文件、同意条款）；
 - `mail.json`：邮箱服务、服务器名、首次回看天数，以及上次检查到哪里；
-- `agent.json`：你选择搭配的 AI 助手，以及连接测试通过的时间；
+- `agent.json`：你选择搭配的 AI 助手、你填写的模型名和地址，以及连接测试通过的时间；
 - `data/review.json`：等待你确认的 AI 评估、跟进草稿和求职信，以及你做过的决定；
 - `output/letters/`：你保存的求职信；
 - `browser/`：专用浏览器配置，含你登录过的网站及其列表。里面有登录 Cookie，已加入 `.gitignore`，不要同步或分享。其中还有一个小文件，记着已打开的预填窗口在本机的端口，方便下一次预填继续用同一个窗口；
-- `cv.md`：设置时粘贴的 CV 全文（文件不存在时才写入）。
+- `cv.md` 和 `cv/`：设置时确认的 CV 全文，以及你选择的简历文件。旧的 `cv.md` 会留一份备份。
+- `import-maps.json`：导入过的表格的列名和状态对应关系。在面板里选择的表格会先复制到系统临时文件夹，导入后或面板正常关闭时删除。
 
 数据目录之外只有一个小文件：用户设置文件（Windows 是 `%APPDATA%\Apply-Pilot\settings.json`，macOS 是 `~/Library/Application Support/Apply-Pilot/settings.json`，Linux 是 `~/.config/apply-pilot/settings.json`），里面只记录数据目录的路径。
 
@@ -61,8 +63,8 @@ Only when you run a command or click a button that needs the network:
 | Mailbox check / 邮箱检查 | your mail server over IMAP (read-only), then the AI you chose / 你的邮件服务器（IMAP 只读），然后是你选择的 AI 服务 | your address and app password go to the mail server only. Only a message matched to a tracked application reaches the AI: sender, subject, date and up to 5000 characters of its text, with your profile facts. Unmatched mail is read on this computer and discarded. Mail is never marked read, moved, deleted or sent / 地址和应用专用密码只发给邮件服务器。只有匹配到申请的邮件会发给 AI：发件人、主题、日期和最多 5000 字的正文，以及你的经历。未匹配的邮件只在本机读取后丢弃。邮件不会被标记已读、移动、删除或发送 |
 | Reading a site you signed in to / 读取你登录过的网站 | that site, then the AI you chose / 该网站，然后是你选择的 AI 服务 | your sign-in cookies go to that site only; the text of the page, which can include your name and applications, goes to the AI / 登录 Cookie 只发给该网站；页面文字（可能含姓名和申请记录）会发给 AI |
 | Reading a posting in the local browser / 用本机浏览器读取岗位 | that posting's website / 该岗位所在网站 | a normal page visit from an empty temporary browser profile, with none of your sign-ins or cookies; the profile is deleted afterwards / 一次普通网页访问，使用空白临时配置，不含你的登录状态和 Cookie，用完即删 |
-| Today page, `today`: evaluate, draft follow-ups and letters / 今日工作页、`today`：评估、起草跟进和求职信 | the AI you chose / 你选择的 AI 服务 | each job description, your profile summary, facts, gaps and rubric, and for a follow-up that application's tracker notes / 每个岗位描述，`profile.json` 中的目标概述、经历、短板和评分标准；起草跟进时还有该申请的备注 |
-| First-run CV step / 首次设置的 CV 步骤 | the AI you chose / 你选择的 AI 服务 | the full CV text you paste / 你粘贴的 CV 全文 |
+| Today page, `today`: evaluate, draft follow-ups and letters / 今日工作页、`today`：评估、起草跟进和求职信 | the AI you chose / 你选择的 AI 服务 | each job description, your profile summary, facts, gaps and rubric, for an evaluation also your likes, dislikes, preferred and excluded places, for a letter also the signature name if you set one, and for a follow-up that application's tracker notes / 每个岗位描述，`profile.json` 中的目标概述、经历、短板和评分标准；评估时还有你的好恶、想去和不去的地方，写求职信时还有你设置的落款姓名；起草跟进时还有该申请的备注 |
+| First-run CV step / 首次设置的 CV 步骤 | the AI you chose / 你选择的 AI 服务 | the CV text you paste, without email addresses, phone numbers, links, and lines labelled as address, birth date, nationality or ID number; your name and unlabelled addresses are still sent; other details can be missed, so check with "See what will be sent" / 你粘贴的 CV 文字，发送前会去掉邮箱、电话、链接，以及标明了地址、出生日期、国籍或证件号的内容；姓名和没有标明的地址仍会发送；其他内容也可能有遗漏，请点「看看会发出什么」检查 |
 | Job sources page: test / 岗位来源页：测试 | that source's official API / 对应来源的官方接口 | your key for that source and one search term / 该来源的 Key 和一个搜索词 |
 | AI page: test connection / AI 助手页：测试连接 | the AI you chose / 你选择的 AI 服务 | a short fixed test message / 一条固定的简短测试消息 |
 | AI page: open in terminal / AI 助手页：在终端中打开 | that agent's own service / 对应 agent 自己的服务 | whatever the agent reads in your data folder while it works / agent 工作时读取的数据目录内容 |

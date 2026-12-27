@@ -10,20 +10,28 @@ export const STOCK_PHRASES = [
   'deeply passionate', 'strong passion', 'navigate the complexities', 'ever-evolving', 'pivotal role',
 ];
 
+// Technical uses of a word that is a stock phrase elsewhere.
+const TECHNICAL = { dynamic: "(?!s\\b|ally\\b| (?:light scattering|vapou?r sorption|mechanical|viscosity|range|simulation|contrast|headspace))" };
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Word edges are checked only next to Latin letters: Chinese writes no spaces.
+const LATIN = /[\p{Script=Latin}\p{N}]/u;
+
 const sentences = (text) => text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).filter((s) => /[a-z]/i.test(s));
 
-export function lintText(text, profile = { writing: {} }) {
+export function lintText(raw, profile = { writing: {} }) {
+  const text = String(raw).replace(/[\u2018\u2019]/g, "'");
   const w = profile.writing || {};
   const lower = text.toLowerCase();
   const issues = [];
-  for (const p of [...STOCK_PHRASES, ...(w.bannedPhrases || [])]) {
-    if (lower.includes(p.toLowerCase())) issues.push({ rule: 'stock-phrase', detail: p });
+  for (const p of new Set([...STOCK_PHRASES, ...(w.bannedPhrases || [])].map((x) => x.toLowerCase()))) {
+    // From the start of a word: "thermodynamic" is not "dynamic".
+    if (new RegExp(`(?<![\\p{Script=Latin}\\p{N}])${escape(p)}${TECHNICAL[p] || ''}`, 'u').test(lower)) issues.push({ rule: 'stock-phrase', detail: p });
   }
   for (const claim of w.forbiddenClaims || []) {
     // A forbidden claim may still appear in an honest negation ("I have not used X").
-    const re = new RegExp(`[^.]*\\b${claim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b[^.]*`, 'gi');
+    const re = new RegExp(`[^.。!！?？;；\\n]*${LATIN.test(claim[0]) ? '(?<![\\p{Script=Latin}\\p{N}_])' : ''}${escape(claim)}${LATIN.test(claim.at(-1)) ? '(?![\\p{Script=Latin}\\p{N}_])' : ''}[^.。!！?？;；\\n]*`, 'giu');
     for (const m of text.matchAll(re)) {
-      if (!/\b(not|never|no|haven't|have not|hasn't|without|yet to|would learn|new to me)\b/i.test(m[0])) {
+      if (!/\b(not(?! (?:only|just|merely|simply))|never|no(?! (?:doubt|problem|question))|haven't|hasn't|wasn't|didn't|don't|cannot|can't|lack|without(?! (?:hesitation|doubt|problem|difficulty|any (?:doubt|problem)))|yet to|would learn|new to me|pas|jamais|nicht|keine?)\b|没(?!问题)|未(?![来必])|不曾|不会|不懂|无[^，,]{0,12}经验/i.test(m[0])) {
         issues.push({ rule: 'forbidden-claim', detail: `${claim}: "${m[0].trim().slice(0, 120)}"` });
       }
     }

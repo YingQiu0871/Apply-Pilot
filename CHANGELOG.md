@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.11.0 — 2026-12-27
+
+Connecting an AI agent:
+
+- Claude Code, Codex, opencode and DeepSeek Harness are found when they are installed outside PATH: npm's global folder, `~/.local/bin`, and the folders their own installers use. The AI page shows the full path of what was found.
+- The current DeepSeek Harness works again. Its launcher and its tool registry had changed.
+- Codex runs with its shell, plugins and MCP servers switched off. Before, only its read-only sandbox was on, and an MCP server from the user's own Codex settings could still read files. When the list of servers cannot be read, Codex is not started.
+- New: any OpenAI-compatible API, such as Ollama, LM Studio or OpenRouter. Enter the address and the model name; the key is optional. http:// is accepted only for this computer and the local network.
+- A model name can be set for Claude Code, Codex and DeepSeek.
+- One press on "Use and test" chooses an agent and tests it. An agent that has been removed, or whose sign-in has run out, no longer counts as set up.
+- API calls have a time limit, and are tried once more when the server is busy. A wrong model name is reported as such.
+- "Open in terminal" on Windows starts the agent inside the new window, in the data folder.
+
+First run and layout:
+
+- A guide of eight steps opens for a new user: installation check and data folder, application tracker, AI and its connection test, CV, personal details, likes and dislikes, job sources, first search. It can be left and resumed, any step can be reopened, and it runs in Chinese and English.
+- The CV is read from a PDF, Word or text file on your computer. Contact details found in it are filled into the personal details for you to check, and the file is kept in the data folder for upload fields.
+- Likes, dislikes and preferred places are weighed in the score. Employers, places and title words can be ruled out, and the weight of each point can be set in the panel.
+- The AI step shows how to install and sign in to Claude Code and Codex. It does not open by itself for someone who already has applications.
+- Before a CV goes to the AI, the computer takes out email addresses, phone numbers, links, and lines labelled as address, birth date, nationality or ID number. The guide says how many were removed. Names and unlabelled addresses are not recognised. The full CV stays in the data folder.
+- The panel adapts to its window, from 320 pixels to very wide screens. The side bar shrinks to icons, then becomes a top bar, and the language and theme buttons stay visible. The desktop window can be made narrower and fits small screens.
+- The example languages in a new profile are no longer offered as the user's own.
+- Examples and tests use neutral companies and experience, and a test checks the repository for real email addresses, phone numbers and user folders.
+
+Your own application table:
+
+- Import works with tables of any layout. Columns are recognised by name in more languages, then by content, and the panel lets you correct every column, status and date format before anything is written. The correction is remembered for the same layout. On the command line: `import PATH --map "company=Firma,role=Titel"`.
+- Tables that were not recognised are shown instead of being passed over. Columns with no place in the tracker, and dates or links that cannot be read, go into the notes instead of being dropped. A row without a readable date keeps an empty date; it used to get today's.
+- CSV files saved by Excel in GBK, UTF-16 or Western encodings are read. More date formats are understood, and month-first dates are told apart where the column shows it.
+- Statuses that negate or wait ("not applied", "awaiting reply", 待投递, 待回复) were read as their opposite. Fixed. The preview shows how every status is read.
+- Chinese and Japanese company names and roles take part in the duplicate check. They were ignored before.
+- An import no longer counts as contact with the employer, which had put off follow-ups.
+- An import leaves out only rows that are certainly there already, and names them; you can import them anyway. Rows that only look alike are imported and listed. The tracker is backed up first.
+- "University of Oslo" and "University of Bergen" no longer count as the same employer.
+- A tracker with exactly the Apply-Pilot columns can be used where it is. Files with other columns or encodings are refused there, because saving would damage them. The same check applies when a data folder is chosen and on every save, and changing a status touches only the status and the notes of that row.
+
+Also fixed:
+
+- Contact details are taken out of a CV in more forms (US and labelled phone numbers, table layouts, passport numbers), periods such as 09.2024 - 06.2025 stay, and you can see the text before it is sent.
+- Switching the data folder no longer carries over keys, mailbox settings or a chosen CV from the previous folder.
+- A malformed address opened by another web page could stop the panel.
+- "In the future" or "no doubt" in a sentence no longer excuses a claim on the never-claim list.
+- A decision made in the panel during a run was undone when the run saved its next result.
+- When more mail was waiting than one check reads, the older messages were passed over for good. They are now read in order.
+- Postings that differ only by a number in the query (`?gh_jid=1`, `?p203551`) were taken for the same posting.
+- Accents and Chinese characters could break in long answers and pasted text.
+- `--url=https://…?a=b` lost everything after the second `=`.
+- The panel's data can no longer be read by a web page that points its own domain at this computer.
+- When the port is taken by a panel for another data folder, `ui` opens the right folder on a free port.
+- Letter check: "pharmacodynamics" and "dynamic light scattering" are not stock phrases, a curly apostrophe in "haven’t" is understood, and claims written in Chinese are checked.
+- Accents written as HTML entities in postings are read. A job board that does not answer is given up after 30 seconds. France Travail with no results is no longer an error.
+- Silent rejections: a note with "ghosted" or 默拒 gets its own label and stage under Rejected.
+
 ## 0.10.1 — 2026-11-18
 
 - Offers have a place of their own: an "Offers" tile on the Overview and an "Offers" filter on the Applications page. They were counted under "Replies / interviews" before, where an offer was easy to miss. An offer also leads the "Needs you" list.
@@ -217,7 +270,7 @@ Apply-Pilot now runs the daily work itself. You choose an AI once, then press on
 - `jd` fetches job descriptions; `keywords` checks CV keyword coverage; `merge-additions` merges batch TSV tracker additions.
 
 **Fixes**
-- Hard filters match whole words (an excluded "CEA" no longer hits "Ceapro") and look at titles, not full descriptions.
+- Hard filters match whole words (an excluded "ABC" no longer hits "Abcelon") and look at titles, not full descriptions.
 - Dates no longer shift by a day across time zones.
 - Follow-up channel detection treats applications made through a portal as portal applications.
 

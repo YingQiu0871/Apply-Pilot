@@ -13,21 +13,23 @@ import { letterCandidates, letterPrompt, validateLetter } from './letters.mjs';
 import { fetchRecent, isNoise, mailPrompt, mailState, markChecked, matchMessage, openImap, parseMessage, parseWith, readMailSettings, validateMail } from './mail.mjs';
 import { lintText } from './lint.mjs';
 import { ReviewQueue, reviewFile } from './review.mjs';
+import { redactContacts } from './contacts.mjs';
 import { Tracker, findDuplicates, linkOf, normalizeUrl } from './tracker.mjs';
 import { askAgent, askJson, classifyFailure } from './worker.mjs';
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 const list = (v, count, max) => (Array.isArray(v) ? v.map((x) => text(x, max)).filter(Boolean).slice(0, count) : []);
 
-const STOP = ['login', 'quota', 'missing', 'network', 'restart'];
+const STOP = ['login', 'quota', 'missing', 'network', 'restart', 'model'];
+const MAIL_BATCHES = 5; // daily.mail messages each
 const PLACEHOLDER = /\breplace (with|this)\b|^these are the only/i;
 
 /** What a new user still has to do before the first run. */
-export function setupState(profile, { agent, verified }) {
+export function setupState(profile, { agent, verified, available = true }) {
   const facts = (profile.candidate?.facts || []).filter((f) => !PLACEHOLDER.test(String(f).trim()));
   const s = profile.sources || {};
   const steps = {
-    agent: Boolean(agent && verified),
+    agent: Boolean(agent && verified && available), // tested before, and still installed
     profile: facts.length > 0 && !PLACEHOLDER.test(String(profile.candidate?.summary || '').trim()) && Boolean(profile.candidate?.summary),
     sources: Boolean(s.boards?.length || s.portals?.companies?.length || s.portals?.searchQueries?.length),
   };
@@ -66,9 +68,11 @@ export function validateFollowup(profile, row) {
   };
 }
 
+export { redactContacts };
+
 export function profilePrompt(cv) {
   const system = 'You turn a CV into a short profile for a job-search tool. Copy only what the CV states. Do not improve, infer or add skills. Answer with one JSON object and nothing else.';
-  const user = `CV\n"""\n${String(cv).slice(0, 30000)}\n"""\n\nReturn JSON:\n{"summary": "two sentences: what the person is and what they look for, only if the CV says so", "facts": ["one provable experience per line, with place and methods as written in the CV"], "languages": ["language (level as written)"], "keywords": ["3 to 6 short job-search phrases that fit this CV"]}`;
+  const user = `CV\n"""\n${redactContacts(cv).text.slice(0, 30000)}\n"""\n\nReturn JSON:\n{"summary": "two sentences: what the person is and what they look for, only if the CV says so", "facts": ["one provable experience per line, with place and methods as written in the CV"], "languages": ["language (level as written)"], "keywords": ["3 to 6 short job-search phrases that fit this CV"]}`;
   return { system, user };
 }
 
@@ -193,6 +197,10 @@ async function mailStep({ home, profile, queue, tracker, ask, log, limit, res, t
     try {
       const since = new Date(Date.now() - state.days * 86400000);
       fetched = await fetchRecent(client, { since, after: readMailSettings(home).checked, limit });
+      for (let n = 1; fetched.waiting && n < MAIL_BATCHES; n += 1) {
+        const more = await fetchRecent(client, { since, after: fetched.last, limit });
+        fetched = { ...more, messages: [...fetched.messages, ...more.messages] };
+      }
     } finally { await client.logout(); }
   } catch (e) {
     const detail = String(e.responseText || e.message);
@@ -202,7 +210,7 @@ async function mailStep({ home, profile, queue, tracker, ask, log, limit, res, t
     if (res.stopped === 'other') res.stopped = null;
     return;
   }
-  log(`mail: ${fetched.messages.length} new message(s)`);
+  log(`mail: ${fetched.messages.length} new message(s)${fetched.waiting ? `, ${fetched.waiting} more on the next run` : ''}`);
   for (const raw of fetched.messages) {
     let msg;
     try { msg = await parseMessage(raw, mail.parse); } catch (e) { res.errors.push(`mail uid ${raw.uid}: ${e.message}`); continue; }
@@ -246,7 +254,7 @@ export async function runToday({ home, profile, agent, steps = ['scan', 'mail', 
     if (code) { res.errors.push(`scan finished with exit code ${code}`); log(`! scan finished with exit code ${code}`); }
   }
   if (!useAi) return res;
-  const worker = ask || ((prompt) => askAgent(agent, prompt));
+  const worker = ask || ((prompt) => askAgent(agent, prompt, { home }));
   const shared = { profile, queue: new ReviewQueue(reviewFile(home)), tracker: new Tracker(p.tracker), ask: worker, log, res, today };
   if (steps.includes('mail')) await mailStep({ ...shared, home, mail, limit: profile.daily.mail });
   if (steps.includes('evaluate') && !res.stopped) await evaluateStep({ ...shared, pipelineFile: join(home, 'data', 'pipeline.md'), fetch, limit: profile.daily.evaluate, urls });

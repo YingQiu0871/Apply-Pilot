@@ -15,7 +15,27 @@ export const reviewFile = (home) => join(home, 'data', 'review.json');
 export class ReviewQueue {
   constructor(file) {
     this.file = file;
-    this.items = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+    this.items = this.read();
+    this.remember();
+  }
+
+  read() { return existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : []; }
+
+  remember() { this.base = new Map(this.items.map((i) => [i.id, JSON.stringify(i)])); }
+
+  /**
+   * A run holds its queue for minutes while the user decides items in the panel.
+   * Only what this instance changed is written over the file; the rest is kept as it is there.
+   */
+  merge() {
+    const mine = new Map(this.items.map((i) => [i.id, i]));
+    const saved = this.read();
+    const known = new Set(saved.map((i) => i.id));
+    const kept = saved.filter((i) => mine.has(i.id) || !this.base.has(i.id)).map((i) => {
+      const own = mine.get(i.id);
+      return own && JSON.stringify(own) !== this.base.get(i.id) ? own : i;
+    });
+    this.items = [...kept, ...this.items.filter((i) => !known.has(i.id) && JSON.stringify(i) !== this.base.get(i.id))];
   }
 
   pending() { return this.items.filter((i) => i.status === 'pending'); }
@@ -35,10 +55,12 @@ export class ReviewQueue {
   }
 
   save() {
+    this.merge();
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
     writeFileSync(tmp, `${JSON.stringify(this.items, null, 2)}\n`);
     renameSync(tmp, this.file);
+    this.remember();
   }
 }
 

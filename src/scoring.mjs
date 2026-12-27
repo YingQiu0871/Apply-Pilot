@@ -26,20 +26,21 @@ export function scoreEvaluation(profile, ratings) {
   return { score100, score5: Math.round(score100 / 2) / 10, decision, parts };
 }
 
-// Whole-word, accent-insensitive match: "CEA" must not hit "Ceapro".
+// Whole-word, accent-insensitive match: "ABC" must not hit "Abcelon".
 const fold = (s) => String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const hasWord = (text, term) => new RegExp(`(^|[^\\p{L}\\p{N}])${fold(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}\\p{N}]|$)`, 'u').test(fold(text));
+const hasWord = (text, term) => (/[\u3040-\u30ff\u3400-\u9fff]/.test(term) ? fold(text).includes(fold(term)) : new RegExp(`(^|[^\\p{L}\\p{N}])${fold(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}\\p{N}]|$)`, 'u').test(fold(text)));
 
 /**
- * Hard filters run before any scoring: excluded companies and keywords, required keywords.
+ * Hard filters run before any scoring: excluded companies, places and keywords, required keywords.
  * Pass the posting title (not the full description) as `text`: descriptions mention
  * excluded words in passing ("stage ou alternance").
  */
-export function hardFilter(profile, { company = '', text = '' }) {
+export function hardFilter(profile, { company = '', text = '', location = '' }) {
   const f = profile.filters;
   const hay = `${company}\n${text}`;
   const hits = [];
   for (const c of f.excludeCompanies) if (hasWord(company, c)) hits.push(`excluded company: ${c}`);
+  for (const l of f.excludeLocations || []) if (hasWord(location, l)) hits.push(`excluded place: ${l}`);
   for (const k of f.excludeKeywords) if (hasWord(hay, k)) hits.push(`excluded keyword: ${k}`);
   if (f.requireKeywords.length && !f.requireKeywords.some((k) => hasWord(hay, k))) hits.push('none of the required keywords');
   return hits;
